@@ -691,14 +691,14 @@ footer {
 }
 
 .intent-editor {
-  min-height: 96px;
+  min-height: 104px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: #ffffff;
   color: var(--ink);
   font-size: 13.5px;
-  line-height: 1.9;
+  line-height: 2.1;
   outline: none;
   white-space: pre-wrap;
   word-break: break-word;
@@ -717,23 +717,23 @@ footer {
   left: 12px;
   top: 10px;
   color: #9ca3af;
-  font-size: 13px;
-  line-height: 1.9;
+  font-size: 13.5px;
+  line-height: 2.1;
   pointer-events: none;
 }
 
 .intent-token {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin: 0 2px;
-  padding: 1px 4px 1px 6px;
+  gap: 5px;
+  margin: 0 3px;
+  padding: 3px 4px 3px 8px;
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: 7px;
   background: #f8fafc;
   color: var(--ink);
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.5;
   white-space: nowrap;
   vertical-align: baseline;
 }
@@ -745,23 +745,31 @@ footer {
 }
 
 .intent-token-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 2px;
   flex: none;
 }
 
 .intent-token-x {
-  padding: 0 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
   border: none;
+  border-radius: 4px;
   background: transparent;
-  color: #94a3b8;
-  font-size: 12px;
+  color: #64748b;
+  font-size: 14px;
   line-height: 1;
   cursor: pointer;
 }
 
 .intent-token-x:hover {
+  background: #eef2f7;
   color: var(--danger);
 }
 
