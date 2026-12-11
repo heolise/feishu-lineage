@@ -16,30 +16,10 @@ import type {
   Role,
 } from '../types'
 import { ROLE_COLOR, ROLE_LABEL } from '../theme'
+import { serializeNode, tokenFor } from '../intent'
 
 export interface FormulaWorkbenchHandle {
   insertFieldToken: (field: FieldRef) => void
-}
-
-function tokenFor(field: FieldRef): string {
-  const name = (field.name || '').trim()
-  return name
-    ? `[${field.sheet}!${field.column} ${name}]`
-    : `[${field.sheet}!${field.column}]`
-}
-
-function serializeNode(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent || ''
-  if (node.nodeType !== Node.ELEMENT_NODE) return ''
-  const el = node as HTMLElement
-  if (el.classList.contains('intent-token')) return el.dataset.token || ''
-  if (el.classList.contains('intent-token-x')) return ''
-  if (el.tagName === 'BR') return '\n'
-  let text = ''
-  el.childNodes.forEach((child) => {
-    text += serializeNode(child)
-  })
-  return el.tagName === 'DIV' || el.tagName === 'P' ? text + '\n' : text
 }
 
 const FormulaWorkbench = forwardRef<
@@ -244,7 +224,23 @@ const FormulaWorkbench = forwardRef<
   function handlePaste(e: ClipboardEvent<HTMLDivElement>) {
     e.preventDefault()
     const text = e.clipboardData.getData('text/plain')
-    document.execCommand('insertText', false, text)
+    const editor = editorRef.current
+    if (!text || !editor) return
+
+    const sel = window.getSelection()
+    if (!sel || sel.rangeCount === 0) return
+    const range = sel.getRangeAt(0)
+    if (!editor.contains(range.commonAncestorContainer)) return
+
+    range.deleteContents()
+    const node = document.createTextNode(text)
+    range.insertNode(node)
+    range.setStartAfter(node)
+    range.collapse(true)
+    sel.removeAllRanges()
+    sel.addRange(range)
+    savedRange.current = range.cloneRange()
+    syncEditor()
   }
 
   async function handleGenerate() {
@@ -414,6 +410,12 @@ const FormulaWorkbench = forwardRef<
           ) : (
             <div className="error">
               {result.error || '生成失败'}
+              {result.formula
+                ? `\n\n模型生成的公式：\n${result.formula}`
+                : ''}
+              {result.warnings?.length
+                ? `\n\n注意：\n${result.warnings.join('\n')}`
+                : ''}
               {result.raw ? `\n\n原始返回：\n${result.raw}` : null}
             </div>
           )}

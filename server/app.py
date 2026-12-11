@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .formula import generate_formula, load_analysis
+from .formula_validate import validate_request
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "web" / "dist"
@@ -28,22 +29,22 @@ app.add_middleware(
 
 
 class Target(BaseModel):
-    sheet: str
-    column: str
+    sheet: str = Field(min_length=1, max_length=200)
+    column: str = Field(min_length=1, max_length=10)
     name: Optional[str] = None
-    row: Optional[int] = 2
+    row: Optional[int] = Field(default=2, ge=1, le=1000000)
 
 
 class FieldRef(BaseModel):
-    sheet: str
-    column: str
+    sheet: str = Field(min_length=1, max_length=200)
+    column: str = Field(min_length=1, max_length=10)
     name: Optional[str] = None
 
 
 class FormulaRequest(BaseModel):
     target: Target
-    fields: list[FieldRef] = Field(default_factory=list)
-    intent: str
+    fields: list[FieldRef] = Field(default_factory=list, max_length=50)
+    intent: str = Field(min_length=1, max_length=4000)
 
 
 @app.get("/api/health")
@@ -67,6 +68,10 @@ def generate(req: FormulaRequest):
         data = load_analysis()
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+    request_errors = validate_request(data, req.model_dump())
+    if request_errors:
+        raise HTTPException(status_code=422, detail="；".join(request_errors))
 
     try:
         return generate_formula(data, req.model_dump())

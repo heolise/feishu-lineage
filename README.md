@@ -91,7 +91,8 @@ web/
   src/components/FormulaWorkbench.tsx
   src/theme.ts
   src/types.ts
-  tests/                         # UI smoke / insert / formula
+  tests/                         # UI smoke / insert / formula / perf budget
+tests/                           # Python 回归：XSS / validator / parser
 scripts/
   dev/seed_test_sheet.py         # 写演示数据（需传 token / sheet id）
   dev/prototypes/                # parser / perf / validator / XSS 原型

@@ -94,6 +94,7 @@ export interface FormulaResponse {
   assumptions?: string[]
   warnings?: string[]
   error?: string
+  detail?: unknown
   prompt?: string
   raw?: string
 }

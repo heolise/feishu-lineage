@@ -35,6 +35,15 @@ SHEET_REF_RE = re.compile(
     rf"\s*!\s*({REF_TOKEN})"
 )
 UNQUAL_REF_RE = re.compile(rf"(?<![A-Za-z0-9_$])({REF_TOKEN})(?![A-Za-z0-9_])")
+WHOLE_ROW_RE = re.compile(r"(?<![A-Za-z0-9_$])\d+:\d+(?![A-Za-z0-9_])")
+NAMED_RE = re.compile(
+    r"(?<![A-Za-z0-9_$])(?![A-Za-z_][A-Za-z0-9_.]*\s*\()"
+    r"([A-Za-z_][A-Za-z0-9_.]*)"
+)
+NAMED_IGNORE = {
+    "TRUE", "FALSE", "NULL",
+    "REF", "N/A", "VALUE", "DIV/0", "NAME", "NUM", "GETTING_DATA",
+}
 IMPORTRANGE_RE = re.compile(
     r'IMPORTRANGE\s*\(\s*"([^"]*)"\s*,\s*"([^"]*)"\s*\)', re.IGNORECASE
 )
@@ -216,7 +225,7 @@ def parse_formula_refs(
             continue
         if not cols:
             result["unresolved"].append(
-                {"raw": m.group(0), "reason": "整行引用或超宽范围"}
+                {"raw": m.group(0), "reason": "整行引用或超宽范围（无法映射到列）"}
             )
             continue
         for col in cols:
@@ -229,14 +238,37 @@ def parse_formula_refs(
     work = "".join(work_list)
 
     # Unqualified refs belong to the current sheet.
+    unqual_consumed: list[tuple[int, int]] = []
     for m in UNQUAL_REF_RE.finditer(work):
+        unqual_consumed.append((m.start(), m.end()))
         ref = m.group(1)
         cols, raw, unresolved = parse_ref_columns(ref, max_range_cols)
         if not cols:
-            result["unresolved"].append({"raw": ref, "reason": "整行引用或超宽范围"})
+            result["unresolved"].append(
+                {"raw": ref, "reason": "整行引用或超宽范围（无法映射到列）"}
+            )
             continue
         for col in cols:
             result["deps"].append({"sheet": current_sheet, "column": col})
+
+    # Blank consumed refs before looking for whole-row refs and named ranges.
+    work_list = list(work)
+    for a, b in unqual_consumed:
+        for k in range(a, b):
+            work_list[k] = " "
+    work = "".join(work_list)
+
+    for m in WHOLE_ROW_RE.finditer(work):
+        result["unresolved"].append(
+            {"raw": m.group(0), "reason": "整行引用（无法映射到列）"}
+        )
+    for m in NAMED_RE.finditer(work):
+        name = m.group(1)
+        if name.upper() in NAMED_IGNORE:
+            continue
+        result["unresolved"].append(
+            {"raw": name, "reason": "命名区域或未识别名称"}
+        )
 
     # Dedupe: one formula cell counts once per target column.
     seen = set()
@@ -247,6 +279,15 @@ def parse_formula_refs(
             seen.add(key)
             deduped.append(dep)
     result["deps"] = deduped
+
+    seen_u = set()
+    deduped_u = []
+    for u in result["unresolved"]:
+        key = (u.get("raw"), u.get("reason"))
+        if key not in seen_u:
+            seen_u.add(key)
+            deduped_u.append(u)
+    result["unresolved"] = deduped_u
     return result
 
 

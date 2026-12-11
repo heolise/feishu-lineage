@@ -82,6 +82,8 @@
 - 静态报告内联 3.5MB Mermaid。
 - 没有性能预算测试。
 
+**状态：已加性能预算测试**（`web/tests/perf-budget.mjs`，Batch 3）。
+
 **Guardrail**：给 600/1000/2000 列设预算；超过阈值时提示/折叠/分页；`syncEditor` 可 debounce；报告 vendor 只在需要时加载。
 
 ## 7. 安全：已确认的 XSS，不是理论
@@ -96,6 +98,8 @@
 - `render_report.py --no-static` 生成的 HTML 里，Mermaid 标签含原始 `<script>`；用 Edge 打开后 `title: XSS-EXECUTED`。
 - 默认静态渲染（Edge `--dump-dom`）在生成阶段就执行了脚本，最终 HTML 的 `title` 也是 `XSS-EXECUTED`。
 - 根因：`render_report.py:118` `mlabel()` 只替换 `&`/引号/括号，不转义 `<`/`>`；`report_template.html` 用 `securityLevel: "loose"`。
+
+**修复状态：Batch 1 已完成**（`mlabel` 转义 + `securityLevel: "strict"` + XSS 回归测试）。
 
 **Guardrail（P0）**：
 1. `mlabel` 转义 `<`/`>`（建议全角 `＜`/`＞` 或 HTML entity），并保留我们自己追加的 `<br/>`。

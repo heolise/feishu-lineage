@@ -179,3 +179,32 @@ E. 建议的 3-4 个修复批次（每批范围、验证命令、风险）
 - 不把“用户偏好/命名/格式”当 P0。
 - 每个 finding 必须能落到一个测试或一个复现命令。
 - 安全 finding（XSS/prompt injection）即使本地工具也要报，但标注威胁模型。
+
+---
+
+## 七、执行状态（2026-12-11）
+
+### Batch 1：完成
+- `mlabel` 转义 `<`/`>`，Mermaid `securityLevel: "strict"`。
+- XSS 回归：`tests/test_render_report.py`；恶意字段名不再执行，静态报告标题保持正常。
+- 新增 `server/formula_validate.py`：
+  - 请求校验：目标 sheet/列、字段 sheet/列不存在 → 422。
+  - 公式校验：`#` 占位符、未知列、未知 sheet → 拒绝；`INDIRECT/OFFSET`、整行、命名区域 → warning。
+- `server/formula.py` 在返回前跑 validator；前端显示拒绝原因和模型公式。
+- 测试：`python -m unittest discover -s tests -v` 通过（29 个）。
+
+### Batch 2：完成
+- parser 边界：整行 `2:2`、命名区域 `MyRange` 精确 warning；不再把函数名截断误报为命名区域。
+- `tests/test_parser_edge.py` 覆盖带空格/单引号 sheet、字符串里的 A1、IMPORTRANGE、循环引用、数组公式、VLOOKUP。
+- API 输入校验 + 结构化 422 错误。
+- prompt 注入防护：顶部数据/指令分离提示、`<schema>` / `<user_intent>` 包裹、intent 截断 4000 字符。
+
+### Batch 3：完成
+- `document.execCommand` 粘贴 → Range + text node；`web/tests/insert.mjs` 增加粘贴测试。
+- `tokenFor` / `serializeNode` 抽到 `web/src/intent.ts`；Vitest + jsdom 单测。
+- `web/tests/perf-budget.mjs`：加载 < 2.5s、DOM < 30k、heap < 100MB、页面高度 < 40,000px。
+- 验证：`npm run test:unit`、`npm run test:insert`、`npm run test:perf`、`npm run test:formula` 均通过。
+
+### Batch 4：待做
+- `server/claude_cli.py`、`resolve_lark_cli()`、固定 lark-cli 输出解析、拆 `static_render.py`。
+- 抽 `orderSheets`；文档最终对齐。

@@ -236,8 +236,9 @@ data/demo/*
   - 测试移到 `web/tests/`（`smoke.mjs` / `insert.mjs` / `formula.mjs` + `helpers.mjs`）。
   - seed 脚本移到 `scripts/dev/seed_test_sheet.py`，改为 `--spreadsheet-token` / `--orders-sheet-id` / `--summary-sheet-id` 参数。
   - 文档更新：README、architecture、testing、API notes；截图移到 `docs/screenshots/`。
-- **Phase 3：待做**
-  - `execCommand` → Range、`server/claude_cli.py`、`resolve_lark_cli()`、`parse_info` 固定结构、`static_render.py` 拆分。
+- **Phase 3：部分完成**
+  - 已完成：`execCommand` → Range；公式 validator（`server/formula_validate.py`）；parser 整行/命名区域 warning；API 输入校验；Vitest 纯函数单测；性能预算 `web/tests/perf-budget.mjs`；XSS 修复与回归测试。
+  - 待做：`server/claude_cli.py`、`resolve_lark_cli()`、固定 lark-cli 输出解析、拆 `static_render.py`。
 - **Phase 4：待做（可选）**
   - 升级 lark-cli 1.0.100 + 官方 lark-sheets skill，替换自定义取数/解析。
 ```

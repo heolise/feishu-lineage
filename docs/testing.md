@@ -129,6 +129,31 @@ python -I scripts/dev/prototypes/make_xss_fixture.py
 
 原型结论见 [reviews/ai-failure-patterns.md](reviews/ai-failure-patterns.md)。
 
+### 4.6 回归测试与性能预算
+
+```bash
+# 前端纯函数单测（Vitest + jsdom）
+cd web && npm run test:unit
+
+# Python 回归：XSS、公式 validator、parser 边界
+python -m unittest discover -s tests -v
+
+# 性能预算（默认 8000；大数据用 8001/8002）
+cd web && npm run test:perf
+```
+
+大数据性能预算示例：
+
+```bash
+python -I scripts/dev/prototypes/gen_large_analysis.py
+LINEAGE_ANALYSIS=work/prototypes/large_analysis_10x60.json \
+  python -m uvicorn server.app:app --port 8002
+cd web
+BASE_URL=http://127.0.0.1:8002 npm run test:perf
+```
+
+预算：加载 < 2.5s、DOM < 30k、heap < 100MB、页面高度 < 40,000px（600 列实测 428ms / 10,120 DOM / 8.6MB / 26,450px）。
+
 ## 5. API 测试
 
 ```bash

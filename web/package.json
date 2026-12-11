@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test:smoke": "node tests/smoke.mjs",
     "test:insert": "node tests/insert.mjs",
-    "test:formula": "node tests/formula.mjs"
+    "test:formula": "node tests/formula.mjs",
+    "test:perf": "node tests/perf-budget.mjs",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -19,8 +21,10 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^31.2.0",
     "playwright-core": "^1.65.2",
     "typescript": "^5.7.2",
-    "vite": "^6.0.1"
+    "vite": "^6.0.1",
+    "vitest": "^5.1.2"
   }
 }

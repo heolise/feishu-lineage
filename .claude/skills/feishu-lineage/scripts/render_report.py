@@ -116,8 +116,16 @@ def esc(value) -> str:
 
 
 def mlabel(value) -> str:
+    """Sanitize spreadsheet text before it goes into a Mermaid label.
+
+    Spreadsheet content is untrusted: a field/sheet name must never be able
+    to inject HTML or a script into the generated report. Full-width
+    characters are used instead of HTML entities so Mermaid renders them as
+    literal text without a second escape pass.
+    """
     s = str(value)
     s = s.replace("&", "＆").replace('"', "'")
+    s = s.replace("<", "＜").replace(">", "＞")
     s = s.replace("[", "（").replace("]", "）")
     s = s.replace("{", "（").replace("}", "）")
     s = s.replace("\n", " ").replace("\r", " ")

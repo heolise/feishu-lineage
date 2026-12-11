@@ -34,13 +34,15 @@ analyze_lineage.py ──► work/analysis.json
 | `.claude/skills/feishu-lineage/` | 取数、分析、HTML 导出的 skill 与脚本 | 是 |
 | `server/app.py` | FastAPI：静态页面、`/api/analysis`、`/api/formula/generate` | 是 |
 | `server/formula.py` | 构造公式提示词、调用本机 Claude CLI、解析 JSON | 是 |
+| `server/formula_validate.py` | 请求校验 + 生成公式校验（未知引用、#、动态/整行/命名区域） | 是 |
 | `web/src/App.tsx` | 页面骨架、图例/工作表横条、字段选择状态 | 是 |
 | `web/src/components/FieldPalette.tsx` | 左侧字段库；点击后调用 workbench 插入 token | 是 |
 | `web/src/components/RecipeLineage.tsx` | 列级配方流水线：sheet lane、源字段、输入 → 目标 | 是 |
 | `web/src/components/FormulaWorkbench.tsx` | 目标列、行号、彩色 token 输入、生成/复制结果 | 是 |
 | `web/src/theme.ts` | 角色颜色、sheet 颜色、统一排序辅助（后续） | 是 |
 | `web/src/types.ts` | `analysis.json` 与 API 的类型契约 | 是 |
-| `web/tests/` | UI smoke / token 插入 / 公式生成测试 | 是 |
+| `web/tests/` | UI smoke / token 插入 / 公式生成 / 性能预算测试 | 是 |
+| `tests/` | Python 回归：XSS、公式 validator、parser 边界 | 是 |
 | `scripts/dev/seed_test_sheet.py` | 写演示数据（参数化 token / sheet id） | 是 |
 | `start_web.py` | 一键启动（生产 8000；`--dev` 5173；`--rebuild`） | 是 |
 | `work/` | 运行产物（fetched/analysis/explanations/report/截图） | 否 |
@@ -107,6 +109,19 @@ analyze_lineage.py ──► work/analysis.json
 4. `server/formula.py` 把目标列、同 sheet 字段、其他被选 sheet 的字段、已有公式模式、用户意图拼成提示词。
 5. 调用本机 Claude CLI（`node .../claude-code/cli.js -p ... --model haiku`），把返回解析成 `{formula, explanation, assumptions, warnings}`。
 6. 前端展示公式、大白话、假设、注意事项。**不写回飞书**。
+
+## 4.1 验证与安全
+
+- **请求校验**：`server/app.py` 在调用 Claude 前检查 target/field 是否存在，不存在返回 422 + 明确字段。
+- **公式校验**：`server/formula_validate.py` 在返回前检查：
+  - `#` 占位符、未知列、未知 sheet → 拒绝；
+  - `INDIRECT/OFFSET`、整行 `2:2`、命名区域 → warning。
+- **提示词注入防护**：`build_prompt` 明确声明表格/意图是数据不是指令，并用 `<schema>` / `<user_intent>` 包裹；intent 截断 4000 字符。
+- **HTML/Mermaid 安全**：`mlabel` 转义 `<`/`>`，模板 `securityLevel: "strict"`；表格内容不会在报告生成阶段执行。
+- **回归测试**：
+  - `python -m unittest discover -s tests -v`：XSS、validator、parser 边界。
+  - `cd web && npm run test:unit`：`tokenFor` / `serializeNode`。
+  - `cd web && npm run test:perf`：性能预算。
 
 ## 5. 平台兼容与限制
 

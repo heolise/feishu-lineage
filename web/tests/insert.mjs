@@ -47,6 +47,30 @@ try {
     .locator('button[title="订单!E 税额"]')
     .evaluate((el) => el.classList.contains('on'))
 
+  // Range-based paste: no document.execCommand.
+  await page.locator('.intent-editor').evaluate((el) => {
+    el.focus()
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    range.collapse(false)
+    const sel = window.getSelection()
+    sel.removeAllRanges()
+    sel.addRange(range)
+    const dt = new DataTransfer()
+    dt.setData('text/plain', ' 粘贴测试')
+    el.dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData: dt,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  const pasted = await page.locator('.intent-editor').innerText()
+  if (!pasted.includes('粘贴测试')) {
+    throw new Error(`paste failed: ${pasted}`)
+  }
+
   await page.screenshot({
     path: path.join(WORK_DIR, 'insert-test.png'),
     fullPage: true,
@@ -54,7 +78,7 @@ try {
 
   console.log(
     JSON.stringify(
-      { value1, chips, value2, afterRemove, eSelected },
+      { value1, chips, value2, afterRemove, eSelected, pasted },
       null,
       2,
     ),
