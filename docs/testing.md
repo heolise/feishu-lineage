@@ -1,0 +1,131 @@
+# 测试手册
+
+## 1. 前置
+
+- Python 3.12
+- Node 22
+- `lark-cli` 已安装且 user 身份可读目标表格
+- 本机 `claude` CLI 可用
+- FastAPI / uvicorn 已安装
+- Edge 或 Chrome（HTML 报告预渲染、UI 测试）
+
+```bash
+lark-cli auth status
+lark-cli auth login --domain sheets   # 如果 user 不是 ready
+```
+
+## 2. 启动
+
+```bash
+python start_web.py            # 生产模式，http://127.0.0.1:8000
+python start_web.py --dev      # Vite 5173 + 后端 8000
+python start_web.py --rebuild  # 前端改动后强制重建
+```
+
+后端单独启动：
+
+```bash
+python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
+```
+
+## 3. 造测试表
+
+当前脚本：`work/seed_test_sheet.py`（计划移到 `scripts/dev/seed_test_sheet.py` 并参数化）。
+
+它会在指定的飞书测试表里写入：
+
+- `订单`：6 行 × 7 列；含 `=C2*D2`、`=C2+E2`、`=IF(...)`
+- `汇总`：4 行 × 5 列；含 `COUNTIF`、`SUMIF`、`INDIRECT`
+
+注意：**写公式必须用 `{"type":"formula","text":"=..."}`**，否则会变成文本。详见 [feishu-api-notes.md](feishu-api-notes.md)。
+
+## 4. UI 冒烟测试
+
+测试脚本在 `web/`（计划移到 `web/tests/`），使用 `playwright-core` + 本机 Edge，直接点真实页面。
+
+### 4.1 字段 token 插入
+
+```bash
+cd web
+node test_insert.mjs
+```
+
+验证：
+
+- 点 `订单!C 金额`、`订单!D 税率` → 输入框出现 `[订单!C 金额] [订单!D 税率]`
+- 光标移到最前面，点 `订单!E 税额` → token 插到最前面
+- 点 token 的 × → token 数量减少，左侧按钮取消选中
+
+### 4.2 公式生成（跨 sheet）
+
+```bash
+cd web
+node test_formula.mjs
+```
+
+验证：
+
+- 点 `订单!B 客户`、`订单!F 含税金额`
+- 目标列 `汇总!C`
+- 意图：按当前行的客户，汇总订单表里这个客户的含税金额
+- 期望公式：`=SUMIF('订单'!B:B,A2,'订单'!F:F)`
+
+### 4.3 公式生成（新规则）
+
+```bash
+cd web
+node test_formula2.mjs
+```
+
+验证：
+
+- 点 `订单!C 金额`、`订单!D 税率`
+- 目标列 `订单!G`
+- 意图：按金额乘以 (1+税率) 算含税金额，超过 1500 标记大额，否则普通
+- 已验证输出：`=IF(C2*(1+D2)>1500,"大额","普通")`
+
+> 这两个测试会真实调用本机 Claude CLI，耗时约 10–30 秒，可能产生少量 token 费用。
+
+### 4.4 完整 smoke
+
+```bash
+cd web
+node smoke.mjs
+```
+
+输出公式、解释、配方高亮数量，并写 `work/web_ui_result.png`。
+
+## 5. API 测试
+
+```bash
+curl -s http://127.0.0.1:8000/api/health
+curl -s http://127.0.0.1:8000/api/analysis | head -c 500
+```
+
+公式生成：
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/formula/generate \
+  -H "Content-Type: application/json" \
+  --data-binary @work/formula_req.json
+```
+
+## 6. 常见问题
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 页面加载失败 / 404 | 后端没启动或 `work/analysis.json` 不存在 | 先跑分析流水线，或 `python start_web.py` |
+| 生成公式报 CLI 错误 | `claude` 不在 PATH / Git Bash 路径缺失 | 确认 `claude --version`；Windows 需要 Git Bash |
+| 读表权限错误 | user token 过期 | `lark-cli auth login --domain sheets` |
+| 端口占用 | 8000/5173 已有进程 | 换端口或结束旧进程 |
+| HTML 图不显示 | 没有 Edge/Chrome 预渲染 | 装 Edge/Chrome，或 `--no-static` 后联网看 CDN |
+| 测试脚本 0 个高亮 | 页面结构变了 | 更新选择器；当前使用 `.recipe-chip.selected` / `.recipe-target.selected` |
+
+## 7. 截图
+
+最终截图放在 `docs/screenshots/`：
+
+- `web-legend-bar.png`：当前主界面
+- `formula-generation.png`：公式生成结果
+
+过程截图不要放进仓库根目录，统一由 `work/` 承载并在 `.gitignore` 中忽略。

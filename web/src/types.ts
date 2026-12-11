@@ -1,0 +1,99 @@
+export type Role = 'source' | 'formula' | 'mixed' | 'empty'
+
+export interface ColumnDependency {
+  sheet: string
+  column: string
+  count: number
+}
+
+export interface FormulaPattern {
+  formula: string
+  count: number
+  example_cell: string
+  example_formula: string
+  sample_value?: string
+  dependencies: { sheet: string; column: string }[]
+  dynamic?: boolean
+  external?: unknown[]
+}
+
+export interface Column {
+  letter: string
+  name: string
+  role: Role
+  non_empty: number
+  formula_count: number
+  formula_ratio: number
+  sample_values: string[]
+  patterns: FormulaPattern[]
+  dependencies: ColumnDependency[]
+}
+
+export interface SheetEdge {
+  from_sheet: string
+  from_col: string
+  from_name?: string
+  to_sheet: string
+  to_col: string
+  count: number
+}
+
+export interface Sheet {
+  sheet_id: string
+  title: string
+  header_row: number | null
+  row_count: number
+  column_count: number
+  columns: Column[]
+  edges: SheetEdge[]
+  cross_sheet_edges: SheetEdge[]
+  external_edges?: unknown[]
+  warnings: string[]
+}
+
+export interface Analysis {
+  spreadsheet: {
+    title?: string
+    url?: string
+    token?: string
+    fetched_at?: string
+  }
+  generated_at: string
+  sheets: Sheet[]
+  global: {
+    role_counts: Record<string, number>
+    sheet_edges: { from_sheet: string; to_sheet: string; count: number }[]
+    external_refs: unknown[]
+    cycles: unknown[]
+    warnings: string[]
+  }
+}
+
+export interface FieldRef {
+  sheet: string
+  column: string
+  name?: string
+  role?: Role
+}
+
+export interface FormulaRequest {
+  target: {
+    sheet: string
+    column: string
+    name?: string
+    row?: number
+  }
+  fields: FieldRef[]
+  intent: string
+}
+
+export interface FormulaResponse {
+  ok: boolean
+  formula?: string
+  explanation?: string
+  assumptions?: string[]
+  warnings?: string[]
+  error?: string
+  prompt?: string
+  raw?: string
+}

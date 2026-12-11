@@ -1,0 +1,17 @@
+# dependencies / build output
+web/node_modules/
+web/dist/
+
+# python
+__pycache__/
+*.pyc
+
+# local secrets / auth artifacts
+.env
+feishu-login-qr.png
+
+# runtime output from the lineage pipeline and web app
+# keep the current demo dataset, ignore the rest
+work/*
+!work/analysis.json
+!work/explanations.json
