@@ -102,6 +102,33 @@ npm run test:smoke
 
 输出公式、解释、配方高亮数量，并写 `work/test-artifacts/smoke-result.png`。
 
+### 4.5 边界与性能原型
+
+原型脚本在 `scripts/dev/prototypes/`，输出在 `work/prototypes/`（已 gitignore）。
+
+```bash
+# 公式解析边界
+python -I scripts/dev/prototypes/gen_parser_edge.py
+python -I .claude/skills/feishu-lineage/scripts/analyze_lineage.py \
+  --input work/prototypes/parser_edge_fetched.json \
+  --out work/prototypes/parser_edge_analysis.json
+
+# 生成公式 validator
+python -I scripts/dev/prototypes/validate_formula.py
+
+# 大数据性能：生成 200/600 列分析数据，起两个临时后端，再用 Playwright 量
+python -I scripts/dev/prototypes/gen_large_analysis.py
+LINEAGE_ANALYSIS=work/prototypes/large_analysis_5x40.json \
+  python -m uvicorn server.app:app --port 8001
+BASE_URL=http://127.0.0.1:8001 \
+  node scripts/dev/prototypes/perf-large.mjs
+
+# XSS fixture（故意生成恶意报告，别在正常浏览器里打开）
+python -I scripts/dev/prototypes/make_xss_fixture.py
+```
+
+原型结论见 [reviews/ai-failure-patterns.md](reviews/ai-failure-patterns.md)。
+
 ## 5. API 测试
 
 ```bash

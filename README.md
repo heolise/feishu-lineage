@@ -94,6 +94,7 @@ web/
   tests/                         # UI smoke / insert / formula
 scripts/
   dev/seed_test_sheet.py         # 写演示数据（需传 token / sheet id）
+  dev/prototypes/                # parser / perf / validator / XSS 原型
 start_web.py                     # 一键启动
 work/                            # 运行产物（analysis/explanations + test-artifacts）
 docs/                            # 架构、API、测试、清理方案、决策记录
@@ -105,6 +106,8 @@ docs/                            # 架构、API、测试、清理方案、决策
 - [飞书 API 笔记](docs/feishu-api-notes.md)
 - [测试手册](docs/testing.md)
 - [仓库清理方案](docs/cleanup-plan.md)
+- [AI 翻车模式分析](docs/reviews/ai-failure-patterns.md)
+- [代码审查 Agent 任务书](docs/reviews/code-review-task.md)
 - [设计决策记录](docs/planning/feishu-sheets-lineage.grill.md)
 
 ## 已知限制
