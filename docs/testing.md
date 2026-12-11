@@ -134,5 +134,6 @@ curl -s -X POST http://127.0.0.1:8000/api/formula/generate \
 
 - `web-legend-bar.png`：当前主界面
 - `formula-generation.png`：公式生成结果
+- `token-editor.png`：输入框里的彩色字段 token 与 ×
 
 过程截图不要放进仓库根目录，统一由 `work/` 承载并在 `.gitignore` 中忽略。
