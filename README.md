@@ -91,8 +91,11 @@ web/
   src/components/FormulaWorkbench.tsx
   src/theme.ts
   src/types.ts
+  tests/                         # UI smoke / insert / formula
+scripts/
+  dev/seed_test_sheet.py         # 写演示数据（需传 token / sheet id）
 start_web.py                     # 一键启动
-work/                            # 运行产物（analysis/report/截图）
+work/                            # 运行产物（analysis/explanations + test-artifacts）
 docs/                            # 架构、API、测试、清理方案、决策记录
 ```
 

@@ -1,20 +1,16 @@
-import { chromium } from 'playwright-core'
 import path from 'node:path'
+import {
+  BASE_URL,
+  WORK_DIR,
+  launchBrowser,
+  waitForFormulaResult,
+} from './helpers.mjs'
 
-const edgePath =
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
-const base = process.env.BASE_URL || 'http://127.0.0.1:8000'
-const workDir = path.resolve('..', 'work')
-
-const browser = await chromium.launch({
-  headless: true,
-  channel: 'msedge',
-  executablePath: edgePath,
-})
+const browser = await launchBrowser()
 
 try {
   const page = await browser.newPage({ viewport: { width: 1500, height: 1300 } })
-  await page.goto(`${base}/?formula-test=1`, { waitUntil: 'networkidle' })
+  await page.goto(`${BASE_URL}/?formula-test=1`, { waitUntil: 'networkidle' })
   await page.waitForSelector('.field-btn', { timeout: 30000 })
 
   // 点字段：订单!B 客户、订单!F 含税金额
@@ -41,17 +37,17 @@ try {
 
   // 输入截图（此时还没点生成）
   await page.screenshot({
-    path: path.join(workDir, 'formula_input.png'),
+    path: path.join(WORK_DIR, 'formula-input.png'),
     fullPage: true,
   })
 
   await page.getByRole('button', { name: '生成公式' }).click()
-  await page.waitForSelector('.formula-box', { timeout: 120000 })
+  await waitForFormulaResult(page)
   await page.waitForTimeout(400)
 
   // 结果截图
   await page.screenshot({
-    path: path.join(workDir, 'formula_result.png'),
+    path: path.join(WORK_DIR, 'formula-result.png'),
     fullPage: true,
   })
 

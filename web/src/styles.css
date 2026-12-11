@@ -127,16 +127,6 @@ h1 span {
   white-space: nowrap;
 }
 
-.sheet-legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.sheet-legend span,
 .palette-sheet-name {
   display: inline-flex;
   align-items: center;
@@ -430,172 +420,6 @@ h1 span {
   border-bottom: 1px solid var(--line);
 }
 
-.role-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 11px;
-  padding-top: 3px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.role-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.edge-swatch {
-  display: inline-block;
-  width: 19px;
-  height: 0;
-  border-top: 2px dashed var(--violet);
-}
-
-.graph-canvas {
-  position: relative;
-  width: 100%;
-  background: #ffffff;
-}
-
-.react-flow__node-field,
-.react-flow__node-laneLabel {
-  padding: 0;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-}
-
-.react-flow__node-field {
-  animation: node-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: var(--node-delay, 0ms);
-}
-
-.field-node {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: 100%;
-  height: 100%;
-  padding: 10px 12px 10px 10px;
-  border: 1px solid var(--line-strong);
-  border-left: 4px solid #a8a29e;
-  border-radius: 11px;
-  background: var(--card);
-  box-shadow: 0 7px 18px rgba(60, 50, 30, 0.07);
-}
-
-.field-node.selected {
-  box-shadow:
-    0 0 0 2px var(--accent),
-    0 12px 26px rgba(15, 76, 92, 0.18);
-}
-
-.field-node-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.field-letter {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 19px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 5px;
-  color: #fff;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.sheet-pill {
-  padding: 2px 7px;
-  border: 1px solid;
-  border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.field-name {
-  margin-top: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.field-node-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.field-role {
-  font-size: 9.5px;
-  font-weight: 700;
-}
-
-.field-dynamic {
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 8.5px;
-  font-weight: 700;
-}
-
-.field-handle {
-  width: 7px;
-  height: 7px;
-  min-width: 7px;
-  min-height: 7px;
-  border: none;
-  background: transparent;
-  opacity: 0;
-}
-
-.lane-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  height: 100%;
-  padding-left: 8px;
-  border-left: 3px solid #a8a29e;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 11.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.lane-label-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex: none;
-}
-
-.lane-label-count {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  font-weight: 500;
-}
-
 .workbench {
   padding-bottom: 20px;
 }
@@ -646,35 +470,6 @@ textarea:focus {
 textarea {
   min-height: 84px;
   resize: vertical;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-height: 30px;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border: 1px solid #c8dcdd;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 12px;
-}
-
-.chip button {
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--accent);
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
 }
 
 .muted {
@@ -831,15 +626,6 @@ footer {
   text-align: center;
 }
 
-@keyframes node-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 @keyframes rise {
   from {
     opacity: 0;
@@ -879,10 +665,6 @@ footer {
 
   .masthead-side {
     align-items: flex-start;
-  }
-
-  .sheet-legend {
-    justify-content: flex-start;
   }
 
   h1 {

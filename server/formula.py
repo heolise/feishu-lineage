@@ -199,7 +199,7 @@ def call_claude(prompt: str) -> str:
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=120,
+        timeout=180,
         env=env,
         cwd=tempfile.gettempdir(),
     )

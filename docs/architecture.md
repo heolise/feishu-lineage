@@ -40,6 +40,8 @@ analyze_lineage.py ──► work/analysis.json
 | `web/src/components/FormulaWorkbench.tsx` | 目标列、行号、彩色 token 输入、生成/复制结果 | 是 |
 | `web/src/theme.ts` | 角色颜色、sheet 颜色、统一排序辅助（后续） | 是 |
 | `web/src/types.ts` | `analysis.json` 与 API 的类型契约 | 是 |
+| `web/tests/` | UI smoke / token 插入 / 公式生成测试 | 是 |
+| `scripts/dev/seed_test_sheet.py` | 写演示数据（参数化 token / sheet id） | 是 |
 | `start_web.py` | 一键启动（生产 8000；`--dev` 5173；`--rebuild`） | 是 |
 | `work/` | 运行产物（fetched/analysis/explanations/report/截图） | 否 |
 | `web/dist/` | 前端构建产物 | 否 |

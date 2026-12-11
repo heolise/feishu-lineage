@@ -30,7 +30,14 @@ python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 
 ## 3. 造测试表
 
-当前脚本：`work/seed_test_sheet.py`（计划移到 `scripts/dev/seed_test_sheet.py` 并参数化）。
+脚本：`scripts/dev/seed_test_sheet.py`。需要目标表格的 token 和两个 sheet id：
+
+```bash
+python -I scripts/dev/seed_test_sheet.py \
+  --spreadsheet-token <TOKEN> \
+  --orders-sheet-id <ORDERS_SHEET_ID> \
+  --summary-sheet-id <SUMMARY_SHEET_ID>
+```
 
 它会在指定的飞书测试表里写入：
 
@@ -47,7 +54,7 @@ python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 
 ```bash
 cd web
-node test_insert.mjs
+npm run test:insert
 ```
 
 验证：
@@ -60,7 +67,7 @@ node test_insert.mjs
 
 ```bash
 cd web
-node test_formula.mjs
+npm run test:formula
 ```
 
 验证：
@@ -70,30 +77,30 @@ node test_formula.mjs
 - 意图：按当前行的客户，汇总订单表里这个客户的含税金额
 - 期望公式：`=SUMIF('订单'!B:B,A2,'订单'!F:F)`
 
-### 4.3 公式生成（新规则）
+### 4.3 手工验证新规则
 
-```bash
-cd web
-node test_formula2.mjs
+在页面上点 `订单!C 金额`、`订单!D 税率`，目标选 `订单!G`，输入：
+
+```text
+按金额乘以 (1+税率) 算含税金额，超过 1500 标记大额，否则普通
 ```
 
-验证：
+已验证输出：
 
-- 点 `订单!C 金额`、`订单!D 税率`
-- 目标列 `订单!G`
-- 意图：按金额乘以 (1+税率) 算含税金额，超过 1500 标记大额，否则普通
-- 已验证输出：`=IF(C2*(1+D2)>1500,"大额","普通")`
+```text
+=IF(C2*(1+D2)>1500,"大额","普通")
+```
 
-> 这两个测试会真实调用本机 Claude CLI，耗时约 10–30 秒，可能产生少量 token 费用。
+> 4.2 会真实调用本机 Claude CLI，耗时约 10–30 秒，可能产生少量 token 费用。
 
 ### 4.4 完整 smoke
 
 ```bash
 cd web
-node smoke.mjs
+npm run test:smoke
 ```
 
-输出公式、解释、配方高亮数量，并写 `work/web_ui_result.png`。
+输出公式、解释、配方高亮数量，并写 `work/test-artifacts/smoke-result.png`。
 
 ## 5. API 测试
 
@@ -107,7 +114,7 @@ curl -s http://127.0.0.1:8000/api/analysis | head -c 500
 ```bash
 curl -s -X POST http://127.0.0.1:8000/api/formula/generate \
   -H "Content-Type: application/json" \
-  --data-binary @work/formula_req.json
+  --data-binary @web/tests/fixtures/formula_req.json
 ```
 
 ## 6. 常见问题

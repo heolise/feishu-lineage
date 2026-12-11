@@ -218,4 +218,26 @@ data/demo/*
 - [ ] `start_web.py` 生产模式/`--dev` 都能启动。
 - [ ] `rg` 确认已删 CSS/组件/依赖 0 引用。
 - [ ] `work/` 只剩运行数据；`docs/` 结构完整；`.gitignore` 生效。
+
+---
+
+## 7. 执行状态（2026-12-11）
+
+- **Phase 0：完成**
+  - 已 `git init` 并提交 baseline。
+  - 仓库外备份：`../飞书数据插件-backup-20261211.tar.gz`（8.7MB）。
+- **Phase 1：完成**
+  - 删除 `web/src/components/LineageGraph.tsx`、React Flow CSS import、`@xyflow/react` / `dagre` / `@types/dagre`。
+  - 删除旧图/图例/chips 死 CSS（前端 CSS 从 ~32.7KB 降到 ~14KB）。
+  - 删除根目录 `800`、`feishu-login-qr.png`、`server/__pycache__`、`web/shoot_compare.mjs`、`web/test_formula2.mjs`、`work/make_graph_view.py`。
+  - `npm install` + `npm run build` + UI smoke 通过。
+- **Phase 2：完成**
+  - `work/` 只保留 `analysis.json` / `explanations.json`；测试截图在 `work/test-artifacts/`（已 gitignore）；其余 40+ 过程产物已删。
+  - 测试移到 `web/tests/`（`smoke.mjs` / `insert.mjs` / `formula.mjs` + `helpers.mjs`）。
+  - seed 脚本移到 `scripts/dev/seed_test_sheet.py`，改为 `--spreadsheet-token` / `--orders-sheet-id` / `--summary-sheet-id` 参数。
+  - 文档更新：README、architecture、testing、API notes；截图移到 `docs/screenshots/`。
+- **Phase 3：待做**
+  - `execCommand` → Range、`server/claude_cli.py`、`resolve_lark_cli()`、`parse_info` 固定结构、`static_render.py` 拆分。
+- **Phase 4：待做（可选）**
+  - 升级 lark-cli 1.0.100 + 官方 lark-sheets skill，替换自定义取数/解析。
 ```

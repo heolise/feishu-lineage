@@ -1,20 +1,13 @@
-import { chromium } from 'playwright-core'
 import path from 'node:path'
+import { BASE_URL, WORK_DIR, launchBrowser } from './helpers.mjs'
 
-const edgePath =
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
-
-const browser = await chromium.launch({
-  headless: true,
-  channel: 'msedge',
-  executablePath: edgePath,
-})
+const browser = await launchBrowser()
 
 try {
   const page = await browser.newPage({
     viewport: { width: 1500, height: 1300 },
   })
-  await page.goto('http://127.0.0.1:8000/?insert=1', {
+  await page.goto(`${BASE_URL}/?insert=1`, {
     waitUntil: 'networkidle',
   })
   await page.waitForSelector('.field-btn', { timeout: 30000 })
@@ -46,9 +39,6 @@ try {
     /×/g,
     '',
   )
-  const html = await page
-    .locator('.intent-editor')
-    .evaluate((el) => el.innerHTML)
 
   // Remove the first token via its × and verify the palette deselects it.
   await page.locator('.intent-token-x').first().click()
@@ -58,13 +48,13 @@ try {
     .evaluate((el) => el.classList.contains('on'))
 
   await page.screenshot({
-    path: path.resolve('..', 'work', 'insert_test.png'),
+    path: path.join(WORK_DIR, 'insert-test.png'),
     fullPage: true,
   })
 
   console.log(
     JSON.stringify(
-      { value1, chips, value2, html, afterRemove, eSelected },
+      { value1, chips, value2, afterRemove, eSelected },
       null,
       2,
     ),
