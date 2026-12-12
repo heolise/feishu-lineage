@@ -76,7 +76,35 @@ npm run test:insert
 - 光标移到最前面，点 `订单!E 税额` → token 插到最前面
 - 点 token 的 × → token 数量减少，左侧按钮取消选中
 
-### 4.2 公式生成（跨 sheet）
+### 4.2 获取可选 sheet
+
+```bash
+cd web
+npm run test:sheets
+```
+
+验证：
+
+- 输入 URL → 点“获取可选 sheet” → 出现 sheet 选项，默认全选
+- 取消一个 → 选中数量减少
+- 点“分析表格” → 请求体只带选中的 sheet；清空则按全部处理
+
+### 4.3 目标 sheet / 目标列
+
+```bash
+cd web
+npm run test:target
+```
+
+验证：
+
+- 目标 sheet 只列已分析的 sheet
+- 目标列可以输入已有列（如 `A`）或新列字母（如 `Z`）
+- 选源数据列 `A` → 出现“会覆盖人工录入列”
+- 输入新列 `Z` → 提示消失，`CURRENT TARGET` 显示 `汇总!Z`
+- 提交请求的 `target.column = Z`，prompt 标记“新列”
+
+### 4.4 公式生成（跨 sheet）
 
 ```bash
 cd web
@@ -86,13 +114,13 @@ npm run test:formula
 验证：
 
 - 点 `订单!B 客户`、`订单!F 含税金额`
-- 目标列 `汇总!C`
+- 目标 sheet `汇总`，目标列 `C`
 - 意图：按当前行的客户，汇总订单表里这个客户的含税金额
 - 期望公式：`=SUMIF('订单'!B:B,A2,'订单'!F:F)`
 
 > 这个用例会创建 UI 请求，再通过 `/api/formula/requests/{id}/submit` 模拟 agent 回写；不需要 Claude/API key。
 
-### 4.3 手工验证新规则
+### 4.5 手工验证新规则
 
 在页面上点 `订单!C 金额`、`订单!D 税率`，目标选 `订单!G`，输入：
 
@@ -106,9 +134,7 @@ npm run test:formula
 =IF(C2*(1+D2)>1500,"大额","普通")
 ```
 
-> 4.2 会真实调用本机 Claude CLI，耗时约 10–30 秒，可能产生少量 token 费用。
-
-### 4.4 完整 smoke
+### 4.6 完整 smoke
 
 ```bash
 cd web
@@ -117,7 +143,7 @@ npm run test:smoke
 
 输出公式、解释、配方高亮数量，并写 `work/test-artifacts/smoke-result.png`。
 
-### 4.5 边界与性能原型
+### 4.7 边界与性能原型
 
 原型脚本在 `scripts/dev/prototypes/`，输出在 `work/prototypes/`（已 gitignore）。
 
@@ -144,7 +170,7 @@ python -I scripts/dev/prototypes/make_xss_fixture.py
 
 原型结论见 [reviews/ai-failure-patterns.md](reviews/ai-failure-patterns.md)。
 
-### 4.6 回归测试与性能预算
+### 4.8 回归测试与性能预算
 
 ```bash
 # 前端纯函数单测（Vitest + jsdom）
@@ -175,6 +201,14 @@ BASE_URL=http://127.0.0.1:8002 npm run test:perf
 ```bash
 curl -s http://127.0.0.1:8000/api/health
 curl -s http://127.0.0.1:8000/api/analysis | head -c 500
+```
+
+获取可选 sheet：
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/sheets \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://xxx.feishu.cn/sheets/TOKEN"}'
 ```
 
 创建公式请求（UI 同款）：

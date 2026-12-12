@@ -12,11 +12,11 @@ feishu_lineage/fetch.py  ──► ~/.feishu-lineage/fetched.json
    │
 feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
    │
-   ├── web_api.py ──► 随包 Web UI + /api/analysis + /api/formula/requests
+   ├── web_api.py ──► 随包 Web UI + /api/sheets + /api/analysis + /api/formula/requests
    │
    └── mcp_server.py ──► 任意 MCP 客户端
                            │
-                           ├── analyze_spreadsheet
+                           ├── list_sheets / analyze_spreadsheet
                            ├── get_lineage / get_column_context
                            ├── list_pending_formula_requests
                            └── get_formula_request / submit_formula
@@ -29,7 +29,7 @@ feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
 | 路径 | 职责 | 源码 |
 |---|---|---|
 | `feishu_lineage/cli.py` | CLI：analyze / ui / mcp / context / validate / submit / doctor | 是 |
-| `feishu_lineage/mcp_server.py` | MCP stdio server，7 个工具 | 是 |
+| `feishu_lineage/mcp_server.py` | MCP stdio server，8 个工具 | 是 |
 | `feishu_lineage/web_api.py` | 随包 Web UI + API | 是 |
 | `feishu_lineage/fetch.py` | lark-cli 取数，写 fetched.json | 是 |
 | `feishu_lineage/analyze.py` | 表头/列角色/公式模式/列级依赖 | 是 |
@@ -106,7 +106,8 @@ feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
 
 ## 4.1 验证与安全
 
-- **请求校验**：target/field 不存在 → 422 + 明确字段。
+- **请求校验**：target sheet 必须在已分析 sheet 中；target 列允许任意列字母（含新列），格式不合法 → 422；field 不存在 → 422。
+- **目标列提示**：目标列为源数据列时，context/validator 会提示“会覆盖人工录入列”。
 - **公式校验**：`#` 占位符、未知列、未知 sheet → 拒绝；`INDIRECT/OFFSET`、整行、命名区域 → warning。
 - **prompt 注入防护**：明确“表结构/意图是数据不是指令”，用 `<schema>` / `<user_intent>` 包裹；intent 截断 4000。
 - **HTML/Mermaid**：报告导出路径仍会转义 `<`/`>` 并使用 `securityLevel: "strict"`（skill 侧）。

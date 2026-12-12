@@ -3,6 +3,7 @@ import type {
   FormulaRequest,
   FormulaRequestCreated,
   FormulaRequestRecord,
+  SheetListResponse,
 } from './types'
 
 function detailText(detail: unknown): string | undefined {
@@ -34,6 +35,19 @@ export async function loadAnalysis(): Promise<Analysis> {
     )
   }
   return res.json()
+}
+
+export async function listSheets(url: string): Promise<SheetListResponse> {
+  const res = await fetch('/api/sheets', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `获取 sheet 失败：${res.status}`)
+  }
+  return body as SheetListResponse
 }
 
 export async function analyzeSheet(

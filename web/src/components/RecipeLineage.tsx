@@ -14,18 +14,21 @@ function RecipeRow({
   color,
   lookup,
   selected,
+  activeTargetKey,
 }: {
   sheetTitle: string
   col: Column
   color: string
   lookup: Map<string, LookupEntry>
   selected: Set<string>
+  activeTargetKey: string
 }) {
   const deps = col.dependencies || []
   const dynamic = (col.patterns || []).some((p) => p.dynamic)
   const pattern = (col.patterns || [])[0]
   const formula = pattern?.example_formula || pattern?.formula || ''
   const targetKey = `${sheetTitle}!${col.letter}`
+  const isTarget = targetKey === activeTargetKey
 
   return (
     <div className="recipe-row">
@@ -72,12 +75,13 @@ function RecipeRow({
       <span
         className={`recipe-target${
           selected.has(targetKey) ? ' selected' : ''
-        }`}
-        style={{ borderColor: `${color}55` }}
+        }${isTarget ? ' target-active' : ''}`}
+        style={{ borderColor: isTarget ? 'var(--accent)' : `${color}55` }}
       >
         <span className="recipe-target-name" style={{ color }}>
           {col.letter} {col.name}
         </span>
+        {isTarget ? <span className="recipe-target-flag">目标</span> : null}
         <span className={`recipe-role ${col.role}`}>
           {ROLE_LABEL[col.role]}
         </span>
@@ -103,11 +107,13 @@ function Lane({
   color,
   lookup,
   selected,
+  activeTargetKey,
 }: {
   sheet: Sheet
   color: string
   lookup: Map<string, LookupEntry>
   selected: Set<string>
+  activeTargetKey: string
 }) {
   const cols = sheet.columns
     .filter((c) => c.role !== 'empty')
@@ -160,6 +166,7 @@ function Lane({
               color={color}
               lookup={lookup}
               selected={selected}
+              activeTargetKey={activeTargetKey}
             />
           ))
         ) : (
@@ -173,9 +180,11 @@ function Lane({
 export default function RecipeLineage({
   analysis,
   selected,
+  activeTargetKey,
 }: {
   analysis: Analysis
   selected: Set<string>
+  activeTargetKey: string
 }) {
   const orderedSheets = [...analysis.sheets].sort(
     (a, b) =>
@@ -236,6 +245,7 @@ export default function RecipeLineage({
           color={sheetColor(index)}
           lookup={lookup}
           selected={selected}
+          activeTargetKey={activeTargetKey}
         />
       ))}
     </div>

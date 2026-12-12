@@ -110,10 +110,12 @@ def submit_formula(
         }
 
     analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
-    target_sheet = (request.get("target") or {}).get("sheet") or ""
+    target = request.get("target") or {}
+    target_sheet = target.get("sheet") or ""
+    target_column = target.get("column") or None
     formula = (formula or "").strip()
     errors, validation_warnings = validate_formula(
-        analysis, target_sheet, formula
+        analysis, target_sheet, formula, target_column
     )
     merged_warnings = list(
         dict.fromkeys([*(warnings or []), *validation_warnings])

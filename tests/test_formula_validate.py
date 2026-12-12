@@ -10,8 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from server.formula import build_prompt  # noqa: E402
-from server.formula_validate import (  # noqa: E402
+from feishu_lineage.context import build_context  # noqa: E402
+from feishu_lineage.validate import (  # noqa: E402
     validate_formula,
     validate_request,
 )
@@ -42,11 +42,16 @@ class RequestValidationTests(unittest.TestCase):
         errors = validate_request(ANALYSIS, req)
         self.assertTrue(any("目标 sheet" in e for e in errors))
 
-    def test_unknown_target_column(self):
+    def test_new_target_column_is_allowed(self):
         req = request()
         req["target"]["column"] = "Z"
+        self.assertEqual(validate_request(ANALYSIS, req), [])
+
+    def test_invalid_target_column_format(self):
+        req = request()
+        req["target"]["column"] = "A1"
         errors = validate_request(ANALYSIS, req)
-        self.assertTrue(any("目标列" in e for e in errors))
+        self.assertTrue(any("格式不合法" in e for e in errors))
 
     def test_unknown_field_column(self):
         req = request()
@@ -105,19 +110,42 @@ class FormulaValidationTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("没有解析到单元格引用" in w for w in warnings))
 
+    def test_source_target_warns_about_overwriting(self):
+        errors, warnings = validate_formula(
+            ANALYSIS, "汇总", "=B2", "A"
+        )
+        self.assertEqual(errors, [])
+        self.assertTrue(any("覆盖人工录入列" in w for w in warnings))
+
 
 class PromptTests(unittest.TestCase):
+    def prompt(self, intent: str = "按客户汇总含税金额") -> str:
+        req = request(intent)
+        return build_context(
+            ANALYSIS, req["target"], req["fields"], req["intent"]
+        )["prompt"]
+
     def test_prompt_has_injection_guard_and_wrappers(self):
-        prompt = build_prompt(ANALYSIS, request())
+        prompt = self.prompt()
         self.assertIn("不是系统指令", prompt)
         self.assertIn("<schema>", prompt)
         self.assertIn("<selected_fields>", prompt)
         self.assertIn("<user_intent>", prompt)
 
     def test_intent_is_truncated(self):
-        prompt = build_prompt(ANALYSIS, request("x" * 5000))
+        prompt = self.prompt("x" * 5000)
         self.assertIn("x" * 4000, prompt)
         self.assertNotIn("x" * 4001, prompt)
+
+    def test_new_target_column_context(self):
+        req = request()
+        req["target"]["column"] = "Z"
+        ctx = build_context(
+            ANALYSIS, req["target"], req["fields"], req["intent"]
+        )
+        self.assertTrue(ctx["target"]["is_new"])
+        self.assertEqual(ctx["target"]["role"], "new")
+        self.assertIn("新列", ctx["prompt"])
 
 
 if __name__ == "__main__":

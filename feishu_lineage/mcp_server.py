@@ -50,6 +50,12 @@ def analyze_spreadsheet(
 
 
 @mcp.tool()
+def list_sheets(url: str) -> dict:
+    """List available sheets for a Feishu spreadsheet without reading cells."""
+    return pipeline.list_sheets(url)
+
+
+@mcp.tool()
 def get_lineage(sheet: str | None = None) -> dict:
     """Return the current lineage analysis (optionally one sheet)."""
     data = pipeline.load_analysis()
@@ -115,7 +121,7 @@ def submit_formula(
 def validate_formula(sheet: str, column: str, formula: str) -> dict:
     """Validate a formula against the current analysis before submitting."""
     data = pipeline.load_analysis()
-    errors, warnings = validate_formula_impl(data, sheet, formula)
+    errors, warnings = validate_formula_impl(data, sheet, formula, column)
     return {"ok": not errors, "errors": errors, "warnings": warnings}
 
 

@@ -9,6 +9,7 @@ from . import analyze as lineage
 
 WHOLE_ROW_RE = re.compile(r"(?<![A-Za-z0-9_$])\d+:\d+(?![A-Za-z0-9_])")
 PLACEHOLDER_RE = re.compile(r"(?<![A-Za-z0-9_$])[A-Za-z]{1,3}#")
+TARGET_COLUMN_RE = re.compile(r"^[A-Za-z]{1,3}$")
 
 
 def _sheets(analysis: dict) -> list[dict]:
@@ -43,8 +44,12 @@ def validate_request(analysis: dict, req: dict) -> list[str]:
         errors.append("缺少目标 sheet")
     elif target_sheet not in titles:
         errors.append(f"目标 sheet 不存在：{target_sheet}")
-    elif not target_column or target_column not in columns.get(target_sheet, set()):
-        errors.append(f"目标列不存在：{target_sheet}!{target_column}")
+    elif not target_column:
+        errors.append("缺少目标列")
+    elif not TARGET_COLUMN_RE.fullmatch(str(target_column)):
+        errors.append(
+            f"目标列格式不合法：{target_column}（应为 A、H、AA 这类列字母）"
+        )
 
     for f in req.get("fields") or []:
         sheet = f.get("sheet")
@@ -61,11 +66,31 @@ def validate_formula(
     analysis: dict,
     target_sheet: str,
     formula: str,
+    target_column: str | None = None,
 ) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) for a model-generated formula."""
     errors: list[str] = []
     warnings: list[str] = []
     formula = (formula or "").strip()
+
+    if target_column:
+        sheet = next(
+            (s for s in _sheets(analysis) if s.get("title") == target_sheet),
+            None,
+        )
+        col = None
+        if sheet:
+            col = next(
+                (
+                    c
+                    for c in (sheet.get("columns") or [])
+                    if str(c.get("letter") or "").upper()
+                    == str(target_column).upper()
+                ),
+                None,
+            )
+        if col and col.get("role") == "source":
+            warnings.append("目标列是源数据列，会覆盖人工录入列")
 
     if not formula.startswith("="):
         errors.append("公式必须以 = 开头")

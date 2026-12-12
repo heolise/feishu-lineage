@@ -21,7 +21,6 @@ export default function FieldPalette({
       <div className="panel-head">
         <div className="section-kicker">FIELDS</div>
         <h2>字段库</h2>
-        <p>点字段插入输入框并选中</p>
       </div>
 
       {sheets.map((sheet, sheetIndex) => {

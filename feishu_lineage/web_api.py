@@ -50,6 +50,10 @@ class AnalyzeRequest(BaseModel):
     header_row: Optional[int] = Field(default=None, ge=1, le=10000)
 
 
+class SheetListRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)
+
+
 class SubmitRequest(BaseModel):
     formula: str = Field(min_length=1, max_length=4000)
     explanation: str = Field(default="", max_length=4000)
@@ -82,6 +86,15 @@ def analysis():
         return pipeline.load_analysis()
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.post("/api/sheets")
+def list_sheets(req: SheetListRequest):
+    _check_feishu_url(req.url)
+    try:
+        return pipeline.list_sheets(req.url)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=str(exc))
 
 
 @app.post("/api/analyze")

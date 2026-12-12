@@ -13,6 +13,7 @@ export default function App() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [error, setError] = useState('')
   const [selectedFields, setSelectedFields] = useState<FieldRef[]>([])
+  const [targetKey, setTargetKey] = useState('')
   const workbenchRef = useRef<FormulaWorkbenchHandle>(null)
 
   useEffect(() => {
@@ -25,6 +26,21 @@ export default function App() {
     () => new Set(selectedFields.map((f) => `${f.sheet}!${f.column}`)),
     [selectedFields],
   )
+
+  const activeTarget = useMemo(() => {
+    if (!analysis || !targetKey) return null
+    const [sheetTitle, column] = targetKey.split('!')
+    if (!sheetTitle || !column) return null
+    const sheet = analysis.sheets.find((s) => s.title === sheetTitle)
+    if (!sheet) return null
+    const col = sheet.columns.find((c) => c.letter === column)
+    return {
+      sheet: sheet.title,
+      column,
+      name: col?.name || '',
+      isNew: !col,
+    }
+  }, [analysis, targetKey])
 
   const orderedSheets = useMemo(() => {
     if (!analysis) return []
@@ -43,6 +59,7 @@ export default function App() {
     setAnalysis(next)
     setError('')
     setSelectedFields([])
+    setTargetKey('')
   }
 
   function hasCross(from: string, to: string) {
@@ -63,8 +80,8 @@ export default function App() {
           <h1>加载失败</h1>
           <p>{error}</p>
           <p className="muted">
-            先确认后端已启动（<code>python start_web.py</code>），并且{' '}
-            <code>work/analysis.json</code> 已生成。
+            先确认 <code>feishu-lineage ui</code> 已启动，并且 analysis
+            已生成；也可以在顶部粘贴飞书链接直接分析。
           </p>
         </div>
       </div>
@@ -77,7 +94,6 @@ export default function App() {
         <div className="panel empty-state">
           <div className="section-kicker">LOADING</div>
           <h1>正在读取血缘数据…</h1>
-          <p className="muted">work/analysis.json</p>
         </div>
       </div>
     )
@@ -188,23 +204,33 @@ export default function App() {
               <div>
                 <div className="section-kicker">LINEAGE RECIPES</div>
                 <h2>血缘配方</h2>
-                <p>一行一个公式列：左边是输入字段，右边是目标列；紫色 = 跨 sheet。</p>
               </div>
+              {activeTarget ? (
+                <div className="graph-target">
+                  <span className="section-kicker">CURRENT TARGET</span>
+                  <span className="graph-target-pill">
+                    {activeTarget.sheet}!{activeTarget.column}
+                    {activeTarget.name ? ` ${activeTarget.name}` : ''}
+                  </span>
+                </div>
+              ) : null}
             </div>
-            <RecipeLineage analysis={analysis} selected={selectedKeys} />
+            <RecipeLineage
+              analysis={analysis}
+              selected={selectedKeys}
+              activeTargetKey={targetKey}
+            />
           </section>
 
           <FormulaWorkbench
             ref={workbenchRef}
             analysis={analysis}
             onFieldsChange={setSelectedFields}
+            onTargetChange={setTargetKey}
           />
         </main>
       </div>
 
-      <footer>
-        本地工作台 · 公式由本机 Claude CLI 生成 · 不写回飞书
-      </footer>
     </div>
   )
 }

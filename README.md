@@ -30,10 +30,13 @@ lark-cli auth status
 lark-cli auth login --domain sheets
 feishu-lineage doctor
 
-# 2. 分析表格（写入 ~/.feishu-lineage/analysis.json）
+# 2. 可选：先看有哪些 sheet
+feishu-lineage sheets --url "https://xxx.feishu.cn/sheets/TOKEN"
+
+# 3. 分析表格（写入 ~/.feishu-lineage/analysis.json）
 feishu-lineage analyze --url "https://xxx.feishu.cn/sheets/TOKEN"
 
-# 3. 启动随包 Web UI
+# 4. 启动随包 Web UI
 feishu-lineage ui
 # http://127.0.0.1:8000
 ```
@@ -53,8 +56,8 @@ MCP 客户端配置（通用，不是 Claude Code 专属）：
 
 ## 使用流程
 
-1. 用户在 Web UI 粘贴表格链接并分析。
-2. 选目标列、点字段、写提示词。
+1. 用户在 Web UI 粘贴链接 → “获取可选 sheet” → 勾选要分析的表（清空 = 全部）→ 分析。
+2. 选目标 sheet + 目标列（可输入新列字母）、点字段、写提示词。
 3. 点“提交给 Agent”：UI 把请求写入 `~/.feishu-lineage/requests/<id>.json`。
 4. 任意 MCP agent：
    - `list_pending_formula_requests`

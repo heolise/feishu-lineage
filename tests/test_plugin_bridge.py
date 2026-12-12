@@ -112,8 +112,42 @@ class PluginFixture(unittest.TestCase):
 
         names = set(mcp._tool_manager._tools)
         self.assertIn("analyze_spreadsheet", names)
+        self.assertIn("list_sheets", names)
         self.assertIn("list_pending_formula_requests", names)
         self.assertIn("submit_formula", names)
+
+    def test_pipeline_list_sheets(self):
+        with patch(
+            "feishu_lineage.fetch.run_cli",
+            return_value={"data": {"sheets": {"sheets": []}}},
+        ), patch(
+            "feishu_lineage.fetch.parse_info",
+            return_value=(
+                "测试",
+                [
+                    {
+                        "title": "订单",
+                        "sheet_id": "s1",
+                        "hidden": False,
+                        "row_count": 6,
+                        "column_count": 7,
+                    },
+                    {
+                        "title": "汇总",
+                        "sheet_id": "s2",
+                        "hidden": True,
+                        "row_count": 4,
+                        "column_count": 5,
+                    },
+                ],
+            ),
+        ):
+            data = pipeline.list_sheets("https://x.feishu.cn/sheets/T")
+        self.assertEqual(data["title"], "测试")
+        self.assertEqual(
+            [s["title"] for s in data["sheets"]], ["订单", "汇总"]
+        )
+        self.assertTrue(data["sheets"][1]["hidden"])
 
 
 class WebApiBridgeTests(PluginFixture):
@@ -145,6 +179,40 @@ class WebApiBridgeTests(PluginFixture):
         response = client.post("/api/formula/requests", json=bad)
         self.assertEqual(response.status_code, 422)
         self.assertIn("目标 sheet", response.json()["detail"])
+
+    def test_new_target_column_request(self):
+        client = TestClient(app)
+        req = payload()
+        req["target"]["column"] = "Z"
+        created = client.post("/api/formula/requests", json=req)
+        self.assertEqual(created.status_code, 200)
+        self.assertIn("新列", created.json()["prompt"])
+        request = client.get(
+            f"/api/formula/requests/{created.json()['id']}"
+        ).json()
+        self.assertTrue(request["target"]["is_new"])
+
+    def test_sheet_list_endpoint(self):
+        client = TestClient(app)
+        with patch(
+            "feishu_lineage.pipeline.list_sheets",
+            return_value={
+                "title": "测试",
+                "sheets": [
+                    {"title": "订单", "sheet_id": "s1"},
+                    {"title": "汇总", "sheet_id": "s2"},
+                ],
+            },
+        ):
+            response = client.post(
+                "/api/sheets",
+                json={"url": "https://x.feishu.cn/sheets/T"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [s["title"] for s in response.json()["sheets"]],
+            ["订单", "汇总"],
+        )
 
 
 if __name__ == "__main__":

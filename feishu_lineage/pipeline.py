@@ -61,3 +61,26 @@ def load_analysis() -> dict:
             f"找不到分析数据：{path}。请先运行 `feishu-lineage analyze --url ...`。"
         )
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def list_sheets(url: str) -> dict:
+    """Return the sheet titles/IDs available in a spreadsheet (no cell reads)."""
+    from . import fetch
+
+    info = fetch.run_cli(
+        ["sheets", "+info", "--url", url, "--as", "user"], timeout=120
+    )
+    title, sheets = fetch.parse_info(info)
+    return {
+        "title": title,
+        "sheets": [
+            {
+                "title": sheet.get("title"),
+                "sheet_id": sheet.get("sheet_id"),
+                "hidden": bool(sheet.get("hidden")),
+                "row_count": sheet.get("row_count"),
+                "column_count": sheet.get("column_count"),
+            }
+            for sheet in sheets
+        ],
+    }

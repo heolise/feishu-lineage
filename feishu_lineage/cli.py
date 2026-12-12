@@ -42,6 +42,15 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sheets(args: argparse.Namespace) -> int:
+    print(
+        json.dumps(
+            pipeline.list_sheets(args.url), ensure_ascii=False, indent=2
+        )
+    )
+    return 0
+
+
 def cmd_ui(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -145,6 +154,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--header-row", type=int, dest="header_row")
     p.add_argument("--out", help="analysis.json 输出路径")
     p.set_defaults(func=cmd_analyze)
+
+    p = sub.add_parser("sheets", help="获取表格的可选 sheet 列表")
+    p.add_argument("--url", required=True)
+    p.set_defaults(func=cmd_sheets)
 
     p = sub.add_parser("ui", help="启动随包 Web UI")
     p.add_argument("--port", type=int, default=8000)

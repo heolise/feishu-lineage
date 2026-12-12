@@ -90,6 +90,7 @@ export interface FormulaRequest {
 export interface FormulaResponse {
   ok: boolean
   formula?: string
+  rule_summary?: string
   explanation?: string
   assumptions?: string[]
   warnings?: string[]
@@ -97,6 +98,19 @@ export interface FormulaResponse {
   detail?: unknown
   prompt?: string
   raw?: string
+}
+
+export interface SheetOption {
+  title: string
+  sheet_id?: string
+  hidden?: boolean
+  row_count?: number
+  column_count?: number
+}
+
+export interface SheetListResponse {
+  title: string
+  sheets: SheetOption[]
 }
 
 export interface FormulaRequestCreated {

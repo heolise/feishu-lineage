@@ -43,6 +43,9 @@ feishu-lineage doctor
 ## 3. CLI
 
 ```bash
+# 获取表格的可选 sheet 列表
+feishu-lineage sheets --url "https://xxx.feishu.cn/sheets/TOKEN"
+
 # 分析表格，写入 ~/.feishu-lineage/analysis.json
 feishu-lineage analyze --url "https://xxx.feishu.cn/sheets/TOKEN"
 
@@ -66,14 +69,16 @@ feishu-lineage submit --request-id <ID> --formula "=..."
 
 UI 的“提交给 Agent”**不会调用 LLM**，而是：
 
-1. UI 把“目标列 + 点选字段 + 提示词”写入 `~/.feishu-lineage/requests/<id>.json`，状态 `pending`。
-2. 任意 MCP agent 调用：
+0. 粘贴链接，点“获取可选 sheet”，勾选要分析的表；清空 = 全部。
+1. 选目标 sheet + 目标列（目标列可输入新列字母，如 `H`；源数据列会提示覆盖人工录入）。
+2. UI 把“目标 + 点选字段 + 提示词”写入 `~/.feishu-lineage/requests/<id>.json`，状态 `pending`。
+3. 任意 MCP agent 调用：
    - `list_pending_formula_requests()` → 找到待处理请求
    - `get_formula_request(id)` → 拿到用户提示词和 schema 上下文
    - 用**自己的模型**生成公式
    - `submit_formula(id, formula, explanation, assumptions, warnings)` → 校验并回写
-3. UI 每秒轮询同一个文件，显示公式/解释/警告。
-4. 如果 agent 不是 MCP 客户端，可以用 `feishu-lineage requests` + `feishu-lineage submit`，或复制 UI 里的请求给 agent。
+4. UI 每秒轮询同一个文件，显示公式/解释/警告。
+5. 如果 agent 不是 MCP 客户端，可以用 `feishu-lineage requests` + `feishu-lineage submit`，或复制 UI 里的请求给 agent。
 
 ## 5. MCP 配置
 
@@ -109,6 +114,7 @@ UI 的“提交给 Agent”**不会调用 LLM**，而是：
 
 | 工具 | 作用 |
 |---|---|
+| `list_sheets` | 获取表格的可选 sheet（不读单元格） |
 | `analyze_spreadsheet` | 分析飞书 URL，写入 analysis.json |
 | `get_lineage` | 读取列级血缘 |
 | `get_column_context` | 某目标列的 schema/公式上下文 |

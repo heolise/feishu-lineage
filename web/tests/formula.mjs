@@ -17,8 +17,18 @@ try {
   await page.locator('button[title="订单!B 客户"]').click()
   await page.locator('button[title="订单!F 含税金额"]').click()
 
-  // 目标列：汇总!C 总金额
-  await page.selectOption('select', '汇总!C')
+  // 目标：汇总!C 总金额
+  await page.getByLabel('目标 sheet').selectOption('汇总')
+  await page.getByLabel('目标列').fill('C')
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('.graph-target-pill')
+        ?.textContent?.includes('汇总!C'),
+  )
+  if ((await page.locator('.recipe-target.target-active').count()) !== 1) {
+    throw new Error('目标列没有在配方行高亮')
+  }
 
   // 意图：光标放到 token 后面继续打字
   await page.locator('.intent-editor').evaluate((el) => {
