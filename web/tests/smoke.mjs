@@ -26,7 +26,32 @@ try {
     sel.addRange(range)
   })
   await page.keyboard.type('金额大于 1000 写大单，否则写小单')
-  await page.getByRole('button', { name: '生成公式' }).click()
+
+  const [createdResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/formula/requests') &&
+        response.request().method() === 'POST',
+    ),
+    page.getByRole('button', { name: '提交给 Agent' }).click(),
+  ])
+  const created = await createdResponse.json()
+  const submitted = await fetch(
+    `${BASE_URL}/api/formula/requests/${created.id}/submit`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        formula: '=IF(C2>1000,"大单","小单")',
+        explanation: '金额大于 1000 写大单，否则小单',
+      }),
+    },
+  )
+  if (!submitted.ok) {
+    throw new Error(
+      `submit failed: ${submitted.status} ${await submitted.text()}`,
+    )
+  }
 
   await waitForFormulaResult(page)
   const formula = (await page.locator('.formula-box code').innerText()).trim()

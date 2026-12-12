@@ -35,13 +35,38 @@ try {
   await page.waitForSelector('.intent-token', { timeout: 5000 })
   await page.waitForTimeout(400)
 
-  // 输入截图（此时还没点生成）
+  // 输入截图（此时还没提交给 Agent）
   await page.screenshot({
     path: path.join(WORK_DIR, 'formula-input.png'),
     fullPage: true,
   })
 
-  await page.getByRole('button', { name: '生成公式' }).click()
+  // UI 创建请求；测试模拟 MCP agent 读取并回写公式。
+  const [createdResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/formula/requests') &&
+        response.request().method() === 'POST',
+    ),
+    page.getByRole('button', { name: '提交给 Agent' }).click(),
+  ])
+  const created = await createdResponse.json()
+  const submitted = await fetch(
+    `${BASE_URL}/api/formula/requests/${created.id}/submit`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        formula: "=SUMIF('订单'!B:B,A2,'订单'!F:F)",
+        explanation: '按当前行客户汇总订单表含税金额',
+      }),
+    },
+  )
+  if (!submitted.ok) {
+    throw new Error(
+      `submit failed: ${submitted.status} ${await submitted.text()}`,
+    )
+  }
   await waitForFormulaResult(page)
   await page.waitForTimeout(400)
 

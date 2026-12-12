@@ -7,6 +7,7 @@ import RecipeLineage from './components/RecipeLineage'
 import FormulaWorkbench, {
   type FormulaWorkbenchHandle,
 } from './components/FormulaWorkbench'
+import AnalyzeBar from './components/AnalyzeBar'
 
 export default function App() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
@@ -38,6 +39,12 @@ export default function App() {
     workbenchRef.current?.insertFieldToken(field)
   }
 
+  function handleAnalyzed(next: Analysis) {
+    setAnalysis(next)
+    setError('')
+    setSelectedFields([])
+  }
+
   function hasCross(from: string, to: string) {
     return (analysis?.global.sheet_edges || []).some(
       (e) =>
@@ -50,6 +57,7 @@ export default function App() {
   if (error) {
     return (
       <div className="page">
+        <AnalyzeBar onAnalyzed={handleAnalyzed} />
         <div className="panel empty-state">
           <div className="section-kicker">CONNECTION ERROR</div>
           <h1>加载失败</h1>
@@ -102,6 +110,8 @@ export default function App() {
           <span className="stage-pill">阶段 2 · 本地运行</span>
         </div>
       </header>
+
+      <AnalyzeBar onAnalyzed={handleAnalyzed} />
 
       <div className="insight-bar">
         <div className="insight-group">

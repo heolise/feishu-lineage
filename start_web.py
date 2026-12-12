@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 DIST = WEB / "dist"
+PKG_WEB = ROOT / "feishu_lineage" / "web"
 NODE = shutil.which("node") or "node"
 
 
@@ -51,13 +52,22 @@ def ensure_build(force: bool = False) -> None:
     subprocess.run([NODE, str(vite), "build"], cwd=WEB, check=True)
 
 
+def sync_package_web() -> None:
+    """Copy the built frontend into the installed package."""
+    if not (DIST / "index.html").exists():
+        return
+    if PKG_WEB.exists():
+        shutil.rmtree(PKG_WEB)
+    shutil.copytree(DIST, PKG_WEB)
+
+
 def start_backend(port: int) -> subprocess.Popen:
     return subprocess.Popen(
         [
             sys.executable,
             "-m",
             "uvicorn",
-            "server.app:app",
+            "feishu_lineage.web_api:app",
             "--host",
             "127.0.0.1",
             "--port",
@@ -83,6 +93,12 @@ def main() -> int:
     ap.add_argument("--rebuild", action="store_true", help="强制重新构建前端")
     args = ap.parse_args()
 
+    try:
+        import feishu_lineage  # noqa: F401
+    except ImportError:
+        print("请先安装插件包：python -m pip install -e .")
+        return 1
+
     ensure_node_modules()
 
     procs: list[subprocess.Popen] = []
@@ -92,6 +108,7 @@ def main() -> int:
         url = "http://127.0.0.1:5173"
     else:
         ensure_build(args.rebuild)
+        sync_package_web()
         procs.append(start_backend(args.port))
         url = f"http://127.0.0.1:{args.port}"
 

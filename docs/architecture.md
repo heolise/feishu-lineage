@@ -1,58 +1,53 @@
 # 架构说明
 
-## 1. 两条链路
+## 1. 插件架构（任意 agent）
 
-这个项目不是单一应用，而是“**分析流水线 + 本地 Web 工作台**”两层：
+`feishu-lineage` 是一个独立 Python 包，不绑定 Claude Code：
 
 ```text
 飞书在线表格
    │  lark-cli（user 身份）
    ▼
-fetch_workbook.py  ──► work/fetched.json
+feishu_lineage/fetch.py  ──► ~/.feishu-lineage/fetched.json
    │
-analyze_lineage.py ──► work/analysis.json
+feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
    │
-   ├── render_report.py ──► work/report.html（可选导出，离线 SVG）
+   ├── web_api.py ──► 随包 Web UI + /api/analysis + /api/formula/requests
    │
-   └── FastAPI /api/analysis ──► React Web 工作台
-                                   │
-                                   ├── 列级配方流水线（RecipeLineage）
-                                   ├── 字段 token 编辑器（FormulaWorkbench）
-                                   └── POST /api/formula/generate
-                                            │
-                                            ▼
-                                   本机 Claude CLI
+   └── mcp_server.py ──► 任意 MCP 客户端
+                           │
+                           ├── analyze_spreadsheet
+                           ├── get_lineage / get_column_context
+                           ├── list_pending_formula_requests
+                           └── get_formula_request / submit_formula
 ```
 
-- **分析层**在 `.claude/skills/feishu-lineage/`，是一个 Claude Code skill，也可以直接跑 Python 脚本。
-- **交互层**在 `web/` + `server/`，是当前的主要使用形态。打开后读取 `work/analysis.json`，无需重新分析。
+**公式生成不在插件内。** UI 的“提交给 Agent”只创建本地请求；调用方 agent 用自己的模型生成，再用 MCP/HTTP/CLI 回写。
 
 ## 2. 目录职责
 
-| 路径 | 职责 | 是否源码 |
+| 路径 | 职责 | 源码 |
 |---|---|---|
-| `.claude/skills/feishu-lineage/` | 取数、分析、HTML 导出的 skill 与脚本 | 是 |
-| `server/app.py` | FastAPI：静态页面、`/api/analysis`、`/api/formula/generate` | 是 |
-| `server/formula.py` | 构造公式提示词、调用本机 Claude CLI、解析 JSON | 是 |
-| `server/formula_validate.py` | 请求校验 + 生成公式校验（未知引用、#、动态/整行/命名区域） | 是 |
-| `web/src/App.tsx` | 页面骨架、图例/工作表横条、字段选择状态 | 是 |
-| `web/src/components/FieldPalette.tsx` | 左侧字段库；点击后调用 workbench 插入 token | 是 |
-| `web/src/components/RecipeLineage.tsx` | 列级配方流水线：sheet lane、源字段、输入 → 目标 | 是 |
-| `web/src/components/FormulaWorkbench.tsx` | 目标列、行号、彩色 token 输入、生成/复制结果 | 是 |
-| `web/src/theme.ts` | 角色颜色、sheet 颜色、统一排序辅助（后续） | 是 |
-| `web/src/types.ts` | `analysis.json` 与 API 的类型契约 | 是 |
-| `web/tests/` | UI smoke / token 插入 / 公式生成 / 性能预算测试 | 是 |
-| `tests/` | Python 回归：XSS、公式 validator、parser 边界 | 是 |
-| `scripts/dev/seed_test_sheet.py` | 写演示数据（参数化 token / sheet id） | 是 |
-| `start_web.py` | 一键启动（生产 8000；`--dev` 5173；`--rebuild`） | 是 |
-| `work/` | 运行产物（fetched/analysis/explanations/report/截图） | 否 |
-| `web/dist/` | 前端构建产物 | 否 |
-| `web/node_modules/` | 依赖 | 否 |
-| `docs/` | 架构、测试、API 笔记、清理方案、决策记录 | 是 |
+| `feishu_lineage/cli.py` | CLI：analyze / ui / mcp / context / validate / submit / doctor | 是 |
+| `feishu_lineage/mcp_server.py` | MCP stdio server，7 个工具 | 是 |
+| `feishu_lineage/web_api.py` | 随包 Web UI + API | 是 |
+| `feishu_lineage/fetch.py` | lark-cli 取数，写 fetched.json | 是 |
+| `feishu_lineage/analyze.py` | 表头/列角色/公式模式/列级依赖 | 是 |
+| `feishu_lineage/validate.py` | 请求 + 公式校验 | 是 |
+| `feishu_lineage/context.py` | 目标列 schema + agent prompt | 是 |
+| `feishu_lineage/bridge.py` | UI ↔ agent 文件请求队列 | 是 |
+| `feishu_lineage/paths.py` | `~/.feishu-lineage` 目录约定 | 是 |
+| `feishu_lineage/web/` | 构建后的前端（随 wheel 分发） | 否 |
+| `web/` | 前端源码（开发用 Vite） | 是 |
+| `web/tests/` | UI smoke / insert / bridge / perf budget | 是 |
+| `tests/` | Python 回归：XSS、validator、parser | 是 |
+| `scripts/dev/` | seed 数据 + 原型脚本 | 是 |
+| `server/` | 早期本地原型（直接调 Claude CLI），已不是插件入口 | 是（legacy） |
+| `start_web.py` | 开发启动脚本（Vite/插件 UI） | 是 |
+| `docs/` | 插件、架构、API、测试、清理、决策 | 是 |
+| `dist/` | wheel 产物 | 否 |
 
 ## 3. 数据契约 `analysis.json`
-
-核心结构（简化）：
 
 ```json
 {
@@ -84,57 +79,50 @@ analyze_lineage.py ──► work/analysis.json
 }
 ```
 
-- `columns[].role`：`source` / `formula` / `mixed` / `empty`。
-- `edges[].from_*` 是公式列，`to_*` 是被引用列。
-- `patterns[].formula` 是归一化模式（行号被替换成 `#`）；`example_formula` 是真实公式，用于展示与提示词。
+- `role`：`source` / `formula` / `mixed` / `empty`。
+- `edges.from_*` 是公式列，`to_*` 是被引用列。
+- `patterns.formula` 是归一化模式（行号 `#`）；`example_formula` 是真实公式。
 - `global.sheet_edges` 是 sheet 级聚合（源 → 公式）。
 
-## 4. 公式生成流程
+## 4. UI → Agent 公式流程
 
-1. 用户在左侧点字段 → `FormulaWorkbench.insertFieldToken(field)`。
-2. 编辑器在光标处插入彩色 token（`[订单!C 金额]`），并在 `syncEditor()` 中：
-   - 序列化纯文本 intent（排除 token 里的 × 按钮）；
-   - 从 `.intent-token` 收集结构化字段；
-   - 通过 `onFieldsChange` 同步给 `App`，用于左侧按钮和配方高亮。
-3. 点“生成公式” → `POST /api/formula/generate`，请求：
-
-```json
-{
-  "target": {"sheet": "订单", "column": "G", "row": 2},
-  "fields": [{"sheet": "订单", "column": "C", "name": "金额"}],
-  "intent": "[订单!C 金额] 超过 1000 标大额"
-}
-```
-
-4. `server/formula.py` 把目标列、同 sheet 字段、其他被选 sheet 的字段、已有公式模式、用户意图拼成提示词。
-5. 调用本机 Claude CLI（`node .../claude-code/cli.js -p ... --model haiku`），把返回解析成 `{formula, explanation, assumptions, warnings}`。
-6. 前端展示公式、大白话、假设、注意事项。**不写回飞书**。
+1. 用户在 UI 选目标列、点字段（彩色 token）、写提示词。
+2. 点“提交给 Agent” → `POST /api/formula/requests`：
+   ```json
+   {
+     "target": {"sheet": "订单", "column": "G", "row": 2},
+     "fields": [{"sheet": "订单", "column": "C", "name": "金额"}],
+     "intent": "[订单!C 金额] 超过 1000 标大额"
+   }
+   ```
+3. `context.build_context` 生成 `target/fields/intent/sheets/existing_patterns/prompt`，写入 `~/.feishu-lineage/requests/<id>.json`，状态 `pending`。
+4. 任意 MCP agent：
+   - `list_pending_formula_requests` → 找到 id
+   - `get_formula_request` → 读取 prompt/context
+   - 用自己的模型生成公式
+   - `submit_formula` → `bridge` 校验后写回 `completed`
+5. UI 每秒轮询同一文件，显示公式/解释/假设/警告。
+6. 非 MCP agent 可用 `feishu-lineage requests` + `feishu-lineage submit`。
 
 ## 4.1 验证与安全
 
-- **请求校验**：`server/app.py` 在调用 Claude 前检查 target/field 是否存在，不存在返回 422 + 明确字段。
-- **公式校验**：`server/formula_validate.py` 在返回前检查：
-  - `#` 占位符、未知列、未知 sheet → 拒绝；
-  - `INDIRECT/OFFSET`、整行 `2:2`、命名区域 → warning。
-- **提示词注入防护**：`build_prompt` 明确声明表格/意图是数据不是指令，并用 `<schema>` / `<user_intent>` 包裹；intent 截断 4000 字符。
-- **HTML/Mermaid 安全**：`mlabel` 转义 `<`/`>`，模板 `securityLevel: "strict"`；表格内容不会在报告生成阶段执行。
-- **回归测试**：
-  - `python -m unittest discover -s tests -v`：XSS、validator、parser 边界。
-  - `cd web && npm run test:unit`：`tokenFor` / `serializeNode`。
-  - `cd web && npm run test:perf`：性能预算。
+- **请求校验**：target/field 不存在 → 422 + 明确字段。
+- **公式校验**：`#` 占位符、未知列、未知 sheet → 拒绝；`INDIRECT/OFFSET`、整行、命名区域 → warning。
+- **prompt 注入防护**：明确“表结构/意图是数据不是指令”，用 `<schema>` / `<user_intent>` 包裹；intent 截断 4000。
+- **HTML/Mermaid**：报告导出路径仍会转义 `<`/`>` 并使用 `securityLevel: "strict"`（skill 侧）。
+- **回归测试**：`python -m unittest discover -s tests -v`、`npm run test:unit`、`npm run test:perf`。
 
-## 5. 平台兼容与限制
+## 5. 平台与依赖
 
-这些是**平台适配，不是临时垃圾**，详见 [cleanup-plan.md](cleanup-plan.md)：
-
-- Windows 上 `lark-cli` / `npm` 是 `.cmd` shim，Python `subprocess` 需要 `cmd.exe /c` 或直接解析 `.exe` / `node cli.js`。
-- Claude Code on Windows 需要 `CLAUDE_CODE_GIT_BASH_PATH`。
-- HTML 报告依赖本机 Edge/Chrome 预渲染 Mermaid 为 SVG；找不到浏览器时回退到内置 Mermaid JS。
-- `templates/vendor/mermaid.min.js` 是离线导出所需的 vendored 依赖。
+- 只依赖本机 `lark-cli`（user 登录）读飞书。
+- UI 的图表由浏览器渲染；插件运行时不依赖 Node/Edge。
+- 公式生成由调用方 agent 完成，插件不依赖 Claude CLI/API key。
+- Windows 上 `lark-cli` 是 `.cmd`，`fetch.py` 优先解析 npm 包内 `.exe`。
+- 数据目录 `~/.feishu-lineage`；可用 `FEISHU_LINEAGE_HOME` / `FEISHU_LINEAGE_ANALYSIS` 覆盖。
 
 ## 6. 安全边界
 
-- Web 工作台默认只监听 `127.0.0.1`，**没有登录/权限控制**，不要直接暴露公网。
-- 浏览器不持有 Claude API key；公式生成由本机 CLI 完成。
-- 飞书权限使用 `lark-cli` 的 user 身份；token 过期后重新 `lark-cli auth login --domain sheets`。
-- 当前阶段不写回飞书，避免误改业务表。
+- UI/API 只监听 `127.0.0.1`，没有登录/多租户，不要暴露公网。
+- 不写回飞书；只生成/复制公式。
+- 飞书权限使用 `lark-cli` user 身份；token 过期重新 `lark-cli auth login --domain sheets`。
+- 插件不持有 LLM API key；agent 生成公式时由调用方负责数据边界。

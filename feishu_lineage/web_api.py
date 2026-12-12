@@ -1,0 +1,166 @@
+"""Local web API: bundled UI, analysis, and the agent formula-request bridge."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Optional
+from urllib.parse import urlparse
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import bridge, paths, pipeline
+from .context import build_context
+from .validate import validate_request
+
+DIST = Path(__file__).resolve().parent / "web"
+
+app = FastAPI(title="Feishu Lineage", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class Target(BaseModel):
+    sheet: str = Field(min_length=1, max_length=200)
+    column: str = Field(min_length=1, max_length=10)
+    name: Optional[str] = None
+    row: Optional[int] = Field(default=2, ge=1, le=1000000)
+
+
+class FieldRef(BaseModel):
+    sheet: str = Field(min_length=1, max_length=200)
+    column: str = Field(min_length=1, max_length=10)
+    name: Optional[str] = None
+
+
+class FormulaRequest(BaseModel):
+    target: Target
+    fields: list[FieldRef] = Field(default_factory=list, max_length=50)
+    intent: str = Field(min_length=1, max_length=4000)
+
+
+class AnalyzeRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)
+    sheets: Optional[str] = Field(default=None, max_length=1000)
+    header_row: Optional[int] = Field(default=None, ge=1, le=10000)
+
+
+class SubmitRequest(BaseModel):
+    formula: str = Field(min_length=1, max_length=4000)
+    explanation: str = Field(default="", max_length=4000)
+    assumptions: list[str] = Field(default_factory=list, max_length=30)
+    warnings: list[str] = Field(default_factory=list, max_length=30)
+
+
+def _check_feishu_url(url: str) -> None:
+    host = (urlparse(url).hostname or "").lower()
+    if not (
+        host.endswith(".feishu.cn")
+        or host == "feishu.cn"
+        or host.endswith(".larksuite.com")
+        or host == "larksuite.com"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="只支持飞书电子表格链接（feishu.cn / larksuite.com）",
+        )
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/api/analysis")
+def analysis():
+    try:
+        return pipeline.load_analysis()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.post("/api/analyze")
+def analyze(req: AnalyzeRequest):
+    _check_feishu_url(req.url)
+    try:
+        data = pipeline.analyze_url(
+            req.url, sheets=req.sheets, header_row=req.header_row
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=str(exc))
+    return {"ok": True, "analysis": data}
+
+
+@app.post("/api/formula/requests")
+def create_formula_request(req: FormulaRequest):
+    try:
+        data = pipeline.load_analysis()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    payload = req.model_dump()
+    errors = validate_request(data, payload)
+    if errors:
+        raise HTTPException(status_code=422, detail="；".join(errors))
+
+    try:
+        context = build_context(
+            data,
+            payload["target"],
+            payload["fields"],
+            payload["intent"],
+            analysis_path=paths.analysis_path(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    request = bridge.create_request(
+        context, analysis_path=paths.analysis_path()
+    )
+    return {
+        "id": request["id"],
+        "status": request["status"],
+        "prompt": request["prompt"],
+    }
+
+
+@app.get("/api/formula/requests")
+def list_formula_requests(status: str | None = None):
+    return {"requests": bridge.list_requests(status)}
+
+
+@app.get("/api/formula/requests/{request_id}")
+def get_formula_request(request_id: str):
+    try:
+        request = bridge.get_request(request_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    # The UI polls this endpoint; the schema context is for the agent (MCP).
+    return {
+        key: value
+        for key, value in request.items()
+        if key not in ("context", "analysis_path")
+    }
+
+
+@app.post("/api/formula/requests/{request_id}/submit")
+def submit_formula(request_id: str, req: SubmitRequest):
+    try:
+        return bridge.submit_formula(
+            request_id,
+            req.formula,
+            req.explanation,
+            req.assumptions,
+            req.warnings,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+if DIST.exists():
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="static")

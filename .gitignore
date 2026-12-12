@@ -1,6 +1,10 @@
 # dependencies / build output
 web/node_modules/
 web/dist/
+dist/
+build/
+*.egg-info/
+.venv-plugin/
 
 # python
 __pycache__/

@@ -3,11 +3,12 @@
 ## 1. 前置
 
 - Python 3.12
-- Node 22
+- Node 22（仅前端构建/测试）
 - `lark-cli` 已安装且 user 身份可读目标表格
-- 本机 `claude` CLI 可用
-- FastAPI / uvicorn 已安装
-- Edge 或 Chrome（HTML 报告预渲染、UI 测试）
+- `feishu-lineage` 已安装（`pip install -e .` 或 wheel）
+- FastAPI / uvicorn（随包依赖）
+- Edge 或 Chrome（UI 测试）
+- 一个 MCP agent（可选；自动化测试用 HTTP 模拟）
 
 ```bash
 lark-cli auth status
@@ -17,15 +18,27 @@ lark-cli auth login --domain sheets   # 如果 user 不是 ready
 ## 2. 启动
 
 ```bash
-python start_web.py            # 生产模式，http://127.0.0.1:8000
-python start_web.py --dev      # Vite 5173 + 后端 8000
-python start_web.py --rebuild  # 前端改动后强制重建
+feishu-lineage ui              # 随包 Web UI，http://127.0.0.1:8000
+```
+
+测试/演示时可以用现有 analysis：
+
+```bash
+FEISHU_LINEAGE_HOME=work/plugin-home \
+FEISHU_LINEAGE_ANALYSIS=work/analysis.json \
+feishu-lineage ui --no-open
+```
+
+开发模式（Vite 5173 + 后端 8000）：
+
+```bash
+python start_web.py --dev
 ```
 
 后端单独启动：
 
 ```bash
-python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
+python -m uvicorn feishu_lineage.web_api:app --host 127.0.0.1 --port 8000
 ```
 
 ## 3. 造测试表
@@ -48,7 +61,7 @@ python -I scripts/dev/seed_test_sheet.py \
 
 ## 4. UI 冒烟测试
 
-测试脚本在 `web/`（计划移到 `web/tests/`），使用 `playwright-core` + 本机 Edge，直接点真实页面。
+测试脚本在 `web/tests/`，使用 `playwright-core` + 本机 Edge，直接点真实页面。公式用例通过 request bridge 模拟 agent 回写，不调用 LLM。
 
 ### 4.1 字段 token 插入
 
@@ -76,6 +89,8 @@ npm run test:formula
 - 目标列 `汇总!C`
 - 意图：按当前行的客户，汇总订单表里这个客户的含税金额
 - 期望公式：`=SUMIF('订单'!B:B,A2,'订单'!F:F)`
+
+> 这个用例会创建 UI 请求，再通过 `/api/formula/requests/{id}/submit` 模拟 agent 回写；不需要 Claude/API key。
 
 ### 4.3 手工验证新规则
 
@@ -146,8 +161,9 @@ cd web && npm run test:perf
 
 ```bash
 python -I scripts/dev/prototypes/gen_large_analysis.py
-LINEAGE_ANALYSIS=work/prototypes/large_analysis_10x60.json \
-  python -m uvicorn server.app:app --port 8002
+FEISHU_LINEAGE_HOME=work/plugin-home \
+FEISHU_LINEAGE_ANALYSIS=work/prototypes/large_analysis_10x60.json \
+  python -m uvicorn feishu_lineage.web_api:app --port 8002
 cd web
 BASE_URL=http://127.0.0.1:8002 npm run test:perf
 ```
@@ -161,23 +177,31 @@ curl -s http://127.0.0.1:8000/api/health
 curl -s http://127.0.0.1:8000/api/analysis | head -c 500
 ```
 
-公式生成：
+创建公式请求（UI 同款）：
 
 ```bash
-curl -s -X POST http://127.0.0.1:8000/api/formula/generate \
+curl -s -X POST http://127.0.0.1:8000/api/formula/requests \
   -H "Content-Type: application/json" \
   --data-binary @web/tests/fixtures/formula_req.json
+```
+
+模拟 agent 回写：
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/formula/requests/<ID>/submit \
+  -H "Content-Type: application/json" \
+  -d "{\"formula\":\"=SUMIF('订单'!B:B,A2,'订单'!F:F)\",\"explanation\":\"按客户汇总\"}"
 ```
 
 ## 6. 常见问题
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 页面加载失败 / 404 | 后端没启动或 `work/analysis.json` 不存在 | 先跑分析流水线，或 `python start_web.py` |
-| 生成公式报 CLI 错误 | `claude` 不在 PATH / Git Bash 路径缺失 | 确认 `claude --version`；Windows 需要 Git Bash |
-| 读表权限错误 | user token 过期 | `lark-cli auth login --domain sheets` |
+| 页面加载失败 / 404 | 没有 analysis 数据 | `feishu-lineage analyze --url ...`，或 UI 顶部粘贴链接分析 |
+| 点“提交给 Agent”一直等待 | 没有 MCP agent 连接 | `feishu-lineage requests --status pending`，然后 `feishu-lineage submit ...`，或配置 MCP client |
+| 读表权限错误 | user token 过期 | `lark-cli auth login --domain sheets`；`feishu-lineage doctor` |
 | 端口占用 | 8000/5173 已有进程 | 换端口或结束旧进程 |
-| HTML 图不显示 | 没有 Edge/Chrome 预渲染 | 装 Edge/Chrome，或 `--no-static` 后联网看 CDN |
+| UI 静态资源 404 | wheel 里没带 web 资源 | 重新构建 wheel；确认 `feishu_lineage/web/index.html` 存在 |
 | 测试脚本 0 个高亮 | 页面结构变了 | 更新选择器；当前使用 `.recipe-chip.selected` / `.recipe-target.selected` |
 
 ## 7. 截图

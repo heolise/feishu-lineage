@@ -98,3 +98,22 @@ export interface FormulaResponse {
   prompt?: string
   raw?: string
 }
+
+export interface FormulaRequestCreated {
+  id: string
+  status: string
+  prompt: string
+}
+
+export interface FormulaRequestRecord {
+  id: string
+  status: 'pending' | 'completed' | 'invalid'
+  prompt?: string
+  formula?: string
+  explanation?: string
+  assumptions?: string[]
+  warnings?: string[]
+  errors?: string[]
+  error?: string
+  submitted_at?: string
+}

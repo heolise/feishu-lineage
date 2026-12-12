@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 import type { ClipboardEvent, MouseEvent } from 'react'
-import { generateFormula } from '../api'
+import { createFormulaRequest, getFormulaRequest } from '../api'
 import type {
   Analysis,
   FieldRef,
@@ -62,6 +62,8 @@ const FormulaWorkbench = forwardRef<
   const [result, setResult] = useState<FormulaResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState('')
+  const [requestId, setRequestId] = useState('')
+  const [pendingPrompt, setPendingPrompt] = useState('')
 
   const editorRef = useRef<HTMLDivElement>(null)
   const savedRange = useRef<Range | null>(null)
@@ -77,6 +79,64 @@ const FormulaWorkbench = forwardRef<
       options[0]
     if (preferred) setTargetKey(preferred.key)
   }, [options, targetKey])
+
+  useEffect(() => {
+    if (!requestId) return
+    let cancelled = false
+    const started = Date.now()
+    const timer = window.setInterval(async () => {
+      try {
+        const record = await getFormulaRequest(requestId)
+        if (cancelled) return
+        if (record.status === 'completed') {
+          setResult({
+            ok: true,
+            formula: record.formula,
+            explanation: record.explanation,
+            assumptions: record.assumptions,
+            warnings: record.warnings,
+            prompt: record.prompt || pendingPrompt,
+          })
+          setLoading(false)
+          window.clearInterval(timer)
+        } else if (record.status === 'invalid') {
+          setResult({
+            ok: false,
+            error:
+              (record.errors?.length
+                ? record.errors.join('；')
+                : record.error) || '公式校验失败',
+            formula: record.formula,
+            warnings: record.warnings,
+            prompt: record.prompt || pendingPrompt,
+          })
+          setLoading(false)
+          window.clearInterval(timer)
+        } else if (Date.now() - started > 180000) {
+          setResult({
+            ok: false,
+            error:
+              '等待 Agent 超时。请确认 MCP server 已连接，或复制请求手动处理。',
+            prompt: record.prompt || pendingPrompt,
+          })
+          setLoading(false)
+          window.clearInterval(timer)
+        }
+      } catch (err) {
+        if (cancelled) return
+        setResult({
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        })
+        setLoading(false)
+        window.clearInterval(timer)
+      }
+    }, 1000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [requestId, pendingPrompt])
 
   const target = options.find((o) => o.key === targetKey)
   targetSheetRef.current = target?.sheet
@@ -248,6 +308,8 @@ const FormulaWorkbench = forwardRef<
     setLoading(true)
     setResult(null)
     setCopied('')
+    setPendingPrompt('')
+    setRequestId('')
 
     const req: FormulaRequest = {
       target: {
@@ -261,14 +323,14 @@ const FormulaWorkbench = forwardRef<
     }
 
     try {
-      const res = await generateFormula(req)
-      setResult(res)
+      const created = await createFormulaRequest(req)
+      setPendingPrompt(created.prompt || '')
+      setRequestId(created.id)
     } catch (err) {
       setResult({
         ok: false,
         error: err instanceof Error ? err.message : String(err),
       })
-    } finally {
       setLoading(false)
     }
   }
@@ -356,18 +418,23 @@ const FormulaWorkbench = forwardRef<
             onClick={handleGenerate}
             disabled={loading || !intent.trim() || !target}
           >
-            {loading ? '生成中…' : '生成公式'}
+            {loading ? '等待 Agent…' : '提交给 Agent'}
           </button>
-          {result?.prompt ? (
+          {pendingPrompt || result?.prompt ? (
             <button
               className="btn ghost"
-              onClick={() => copy(result.prompt, '请求已复制')}
+              onClick={() =>
+                copy(pendingPrompt || result?.prompt, '请求已复制')
+              }
             >
-              复制请求给 Claude
+              复制请求
             </button>
           ) : null}
           {copied ? <span className="toast">{copied}</span> : null}
         </div>
+        <p className="agent-note">
+          请求会进入本地队列，由已连接的 MCP Agent 读取并回写；也可以复制请求手动处理。
+        </p>
       </div>
 
       {result ? (

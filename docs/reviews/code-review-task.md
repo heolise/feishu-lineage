@@ -191,7 +191,7 @@ E. 建议的 3-4 个修复批次（每批范围、验证命令、风险）
   - 请求校验：目标 sheet/列、字段 sheet/列不存在 → 422。
   - 公式校验：`#` 占位符、未知列、未知 sheet → 拒绝；`INDIRECT/OFFSET`、整行、命名区域 → warning。
 - `server/formula.py` 在返回前跑 validator；前端显示拒绝原因和模型公式。
-- 测试：`python -m unittest discover -s tests -v` 通过（29 个）。
+- 测试：`python -m unittest discover -s tests -v` 通过（41 个，含插件请求桥/API）。
 
 ### Batch 2：完成
 - parser 边界：整行 `2:2`、命名区域 `MyRange` 精确 warning；不再把函数名截断误报为命名区域。
