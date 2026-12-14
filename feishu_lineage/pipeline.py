@@ -15,6 +15,7 @@ def _run_module(module: str, args: list[str], timeout: int = 900) -> None:
     cmd = [sys.executable, "-m", f"feishu_lineage.{module}", *args]
     proc = subprocess.run(
         cmd,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         encoding="utf-8",

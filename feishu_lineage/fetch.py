@@ -47,6 +47,7 @@ def run_cli(args: list[str], timeout: int = 180) -> dict:
     cmd = [*_cli_prefix(), *args]
     p = subprocess.run(
         cmd,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         encoding="utf-8",

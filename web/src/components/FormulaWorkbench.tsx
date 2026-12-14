@@ -103,7 +103,11 @@ function computeAttachmentBudget(
       Math.min(text.length, ATTACHMENT_MAX_CHARS, remaining),
     )
     remaining -= kept
-    stats[item.id] = { kept, total, truncated: kept < total }
+    stats[item.id] = {
+      kept,
+      total,
+      truncated: Boolean(item.text_truncated) || kept < text.length,
+    }
   }
   return stats
 }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -54,6 +55,29 @@ class PluginFixture(unittest.TestCase):
     def tearDown(self):
         self.env.stop()
         self.tmp.cleanup()
+
+    def test_subprocesses_do_not_inherit_mcp_stdin(self):
+        from unittest.mock import MagicMock
+
+        from feishu_lineage import fetch
+
+        completed = MagicMock(returncode=0, stdout='{"ok": true}', stderr="")
+        with patch(
+            "feishu_lineage.fetch.subprocess.run", return_value=completed
+        ) as run:
+            self.assertEqual(fetch.run_cli(["sheets", "+info"]), {"ok": True})
+            self.assertIs(
+                run.call_args.kwargs.get("stdin"), subprocess.DEVNULL
+            )
+
+        with patch(
+            "feishu_lineage.pipeline.subprocess.run",
+            return_value=MagicMock(returncode=0, stdout="", stderr=""),
+        ) as run:
+            pipeline._run_module("fetch", [])
+            self.assertIs(
+                run.call_args.kwargs.get("stdin"), subprocess.DEVNULL
+            )
 
     def test_paths_and_analysis(self):
         self.assertEqual(paths.analysis_path(), self.analysis)
@@ -163,6 +187,28 @@ class PluginFixture(unittest.TestCase):
         self.assertEqual(items[0]["text_total_chars"], 25000)
         self.assertEqual(items[1]["path"], "/tmp/b.txt")
         self.assertIn("text_truncated", ctx["prompt"])
+
+    def test_small_attachment_with_trailing_newline_not_truncated(self):
+        ctx = context.build_context(
+            ANALYSIS,
+            payload()["target"],
+            payload()["fields"],
+            payload()["intent"],
+            attachments=[
+                {
+                    "kind": "file",
+                    "name": "r.txt",
+                    "path": "/tmp/r.txt",
+                    "text": "line\n",
+                    "text_total_chars": 5,
+                    "text_truncated": False,
+                }
+            ],
+        )
+        item = ctx["attachments"][0]
+        self.assertEqual(item["text"], "line\n")
+        self.assertEqual(item["text_total_chars"], 5)
+        self.assertFalse(item["text_truncated"])
 
     def test_attachment_small_text_not_truncated(self):
         ctx = context.build_context(

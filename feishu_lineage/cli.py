@@ -135,6 +135,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         completed = subprocess.run(
             "lark-cli auth status",
             shell=True,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             encoding="utf-8",

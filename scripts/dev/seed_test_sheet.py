@@ -49,6 +49,7 @@ def run(args: list[str]) -> dict:
     cmd = [*cli_prefix(), *args]
     p = subprocess.run(
         cmd,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         encoding="utf-8",

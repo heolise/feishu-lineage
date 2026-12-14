@@ -80,13 +80,14 @@ def _attachment_context(attachments: list[dict] | None) -> list[dict]:
     remaining = MAX_ATTACHMENT_TOTAL_CHARS
     out = []
     for attachment in (attachments or [])[:MAX_ATTACHMENTS]:
-        raw_text = (attachment.get("text") or "").strip()
+        raw_text = attachment.get("text") or ""
         total_chars = attachment.get("text_total_chars")
         try:
             total_chars = int(total_chars)
         except (TypeError, ValueError):
             total_chars = len(raw_text)
         total_chars = max(total_chars, len(raw_text))
+        extraction_truncated = bool(attachment.get("text_truncated"))
         allowance = min(MAX_ATTACHMENT_CHARS, max(0, remaining))
         kept = raw_text[:allowance] if raw_text and allowance > 0 else ""
         remaining -= len(kept)
@@ -98,7 +99,8 @@ def _attachment_context(attachments: list[dict] | None) -> list[dict]:
             "path": attachment.get("path"),
             "link": attachment.get("link"),
             "text_total_chars": total_chars,
-            "text_truncated": len(kept) < total_chars,
+            "text_truncated": extraction_truncated
+            or len(kept) < len(raw_text),
         }
         if kept:
             item["text"] = kept
