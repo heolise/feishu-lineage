@@ -115,7 +115,7 @@ class FormulaValidationTests(unittest.TestCase):
             ANALYSIS, "汇总", "=B2", "A"
         )
         self.assertEqual(errors, [])
-        self.assertTrue(any("覆盖人工录入列" in w for w in warnings))
+        self.assertTrue(any("当前版本不可写回" in w for w in warnings))
 
 
 class PromptTests(unittest.TestCase):

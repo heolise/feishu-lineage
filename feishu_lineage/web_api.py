@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import bridge, freshness, paths, pipeline, preview, uploads, write
-from .context import build_context
+from .context import build_batch_context, build_context
 from .validate import validate_request
 
 DIST = Path(__file__).resolve().parent / "web"
@@ -62,10 +62,19 @@ class AttachmentRef(BaseModel):
     path: Optional[str] = Field(default=None, max_length=1000)
     link: Optional[str] = Field(default=None, max_length=2000)
     text: Optional[str] = Field(default=None, max_length=20000)
+    text_total_chars: Optional[int] = Field(default=None, ge=0)
+    text_truncated: Optional[bool] = None
 
 
 class FormulaRequest(BaseModel):
     target: Target
+    fields: list[FieldRef] = Field(default_factory=list, max_length=50)
+    intent: str = Field(min_length=1, max_length=4000)
+    attachments: list[AttachmentRef] = Field(default_factory=list, max_length=5)
+
+
+class BatchFormulaRequest(BaseModel):
+    targets: list[Target] = Field(min_length=1, max_length=50)
     fields: list[FieldRef] = Field(default_factory=list, max_length=50)
     intent: str = Field(min_length=1, max_length=4000)
     attachments: list[AttachmentRef] = Field(default_factory=list, max_length=5)
@@ -224,10 +233,34 @@ def create_formula_request(req: FormulaRequest):
     }
 
 
+@app.post("/api/formula/requests/batch")
+def create_formula_requests_batch(req: BatchFormulaRequest):
+    try:
+        data = pipeline.load_analysis()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    payload = req.model_dump()
+    try:
+        batch_context = build_batch_context(
+            data,
+            payload["targets"],
+            payload["fields"],
+            payload["intent"],
+            analysis_path=paths.analysis_path(),
+            attachments=payload.get("attachments") or [],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    result = bridge.create_batch(batch_context)
+    return {"ok": True, **result}
+
+
 @app.get("/api/formula/requests/{request_id}")
 def get_formula_request(request_id: str):
     try:
-        request = bridge.get_request(request_id)
+        request = bridge.get_public_request(request_id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     # The UI polls this endpoint; the schema context is for the agent (MCP).

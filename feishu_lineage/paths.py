@@ -22,3 +22,9 @@ def requests_dir() -> Path:
     path = home() / "requests"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def contexts_dir() -> Path:
+    path = home() / "contexts"
+    path.mkdir(parents=True, exist_ok=True)
+    return path

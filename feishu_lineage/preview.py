@@ -7,6 +7,10 @@ import re
 from . import paths
 
 TOTAL_WORDS = ("合计", "总计", "汇总", "小计", "total")
+PREVIEW_HEAD_ROWS = 12
+PREVIEW_TAIL_ROWS = 8
+PREVIEW_MAX_ROWS = PREVIEW_HEAD_ROWS + PREVIEW_TAIL_ROWS
+PREVIEW_MAX_COLUMNS = 8
 TOTAL_FORMULA_RE = re.compile(
     r"^=\s*(SUM|SUBTOTAL|COUNT|COUNTA|AVERAGE|AVERAGEIF|COUNTIF)\s*\(",
     re.IGNORECASE,
@@ -57,18 +61,26 @@ def classify_sheet(analysis: dict, sheet_title: str) -> dict:
     rows = source.get("rows") or []
     header_row = int(analyzed.get("header_row") or 1)
     columns = analyzed.get("columns") or []
+    display_indices = [
+        i
+        for i, col in enumerate(columns)
+        if col.get("role") != "empty"
+    ][:PREVIEW_MAX_COLUMNS]
+    if not display_indices:
+        display_indices = list(range(min(PREVIEW_MAX_COLUMNS, len(columns))))
+    display_columns = [columns[i] for i in display_indices]
     classified = []
     data_rows = []
 
     for index, row in enumerate(rows, start=1):
-        cells = []
+        all_cells = []
         non_empty = 0
         formulas = []
         texts = []
         for col in columns:
             letter = col.get("letter")
             col_index = 0
-            for i, ch in enumerate(letter or ""):
+            for ch in letter or "":
                 col_index = col_index * 26 + (ord(ch.upper()) - 64)
             col_index -= 1
             cell = (
@@ -84,7 +96,7 @@ def classify_sheet(analysis: dict, sheet_title: str) -> dict:
                 formulas.append(formula)
             if value:
                 texts.append(value)
-            cells.append({"value": value, "formula": formula})
+            all_cells.append({"value": value, "formula": formula})
 
         first_text = next((t for t in texts if t), "")
         if index < header_row:
@@ -109,15 +121,19 @@ def classify_sheet(analysis: dict, sheet_title: str) -> dict:
                 "row": index,
                 "type": row_type,
                 "non_empty": non_empty,
-                "cells": cells,
+                "cells": [all_cells[i] for i in display_indices],
             }
         )
 
     omitted = 0
+    head_count = 0
     display_rows = classified
-    if len(classified) > 60:
-        display_rows = classified[:40] + classified[-20:]
+    if len(classified) > PREVIEW_MAX_ROWS:
+        display_rows = (
+            classified[:PREVIEW_HEAD_ROWS] + classified[-PREVIEW_TAIL_ROWS:]
+        )
         omitted = len(classified) - len(display_rows)
+        head_count = PREVIEW_HEAD_ROWS
 
     return {
         "sheet": sheet_title,
@@ -131,10 +147,12 @@ def classify_sheet(analysis: dict, sheet_title: str) -> dict:
                 "name": col.get("name"),
                 "role": col.get("role"),
             }
-            for col in columns
+            for col in display_columns
         ],
         "rows": display_rows,
         "omitted": omitted,
+        "head_count": head_count,
+        "total_columns": len(columns),
     }
 
 

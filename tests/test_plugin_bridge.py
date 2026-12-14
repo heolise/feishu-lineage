@@ -93,6 +93,174 @@ class PluginFixture(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(bridge.get_request(request["id"])["status"], "completed")
 
+    def test_bridge_request_is_lean(self):
+        ctx = context.build_context(
+            ANALYSIS,
+            payload()["target"],
+            payload()["fields"],
+            payload()["intent"],
+            analysis_path=self.analysis,
+        )
+        request = bridge.create_request(ctx, analysis_path=self.analysis)
+        self.assertNotIn("prompt", request["context"])
+        lean = bridge.lean_request(request)
+        self.assertNotIn("context", lean)
+        self.assertEqual(lean["prompt"], request["prompt"])
+
+    def test_mcp_formula_request_is_lean_by_default(self):
+        from feishu_lineage import mcp_server
+
+        ctx = context.build_context(
+            ANALYSIS,
+            payload()["target"],
+            payload()["fields"],
+            payload()["intent"],
+            analysis_path=self.analysis,
+        )
+        request = bridge.create_request(ctx, analysis_path=self.analysis)
+        lean = mcp_server.get_formula_request(request["id"])
+        self.assertNotIn("context", lean)
+        self.assertIn("prompt", lean)
+        full = mcp_server.get_formula_request(
+            request["id"], include_context=True
+        )
+        self.assertIn("context", full)
+
+    def test_attachment_budget_per_file_and_total(self):
+        attachments = [
+            {
+                "kind": "file",
+                "name": "a.txt",
+                "path": "/tmp/a.txt",
+                "text": "a" * 10000,
+                "text_total_chars": 25000,
+            },
+            {
+                "kind": "file",
+                "name": "b.txt",
+                "path": "/tmp/b.txt",
+                "text": "b" * 10000,
+                "text_total_chars": 10000,
+            },
+            {
+                "kind": "file",
+                "name": "c.txt",
+                "path": "/tmp/c.txt",
+                "text": "c" * 10000,
+                "text_total_chars": 10000,
+            },
+        ]
+        ctx = context.build_context(
+            ANALYSIS,
+            payload()["target"],
+            payload()["fields"],
+            payload()["intent"],
+            attachments=attachments,
+        )
+        items = ctx["attachments"]
+        self.assertEqual([len(item.get("text", "")) for item in items], [8000, 8000, 0])
+        self.assertTrue(all(item["text_truncated"] for item in items))
+        self.assertEqual(items[0]["text_total_chars"], 25000)
+        self.assertEqual(items[1]["path"], "/tmp/b.txt")
+        self.assertIn("text_truncated", ctx["prompt"])
+
+    def test_attachment_small_text_not_truncated(self):
+        ctx = context.build_context(
+            ANALYSIS,
+            payload()["target"],
+            payload()["fields"],
+            payload()["intent"],
+            attachments=[
+                {
+                    "kind": "file",
+                    "name": "r.txt",
+                    "path": "/tmp/r.txt",
+                    "text": "hello",
+                }
+            ],
+        )
+        item = ctx["attachments"][0]
+        self.assertEqual(item["text"], "hello")
+        self.assertFalse(item["text_truncated"])
+        self.assertEqual(item["text_total_chars"], 5)
+
+    def test_mcp_formula_batch_tool(self):
+        from feishu_lineage import mcp_server
+
+        batch = context.build_batch_context(
+            ANALYSIS,
+            [
+                {"sheet": "汇总", "column": "C", "row": 2},
+                {"sheet": "订单", "column": "H", "row": 2},
+            ],
+            payload()["fields"],
+            payload()["intent"],
+            analysis_path=self.analysis,
+        )
+        created = bridge.create_batch(batch)
+        result = mcp_server.get_formula_batch(created["context_id"])
+        self.assertIn("shared_prompt", result)
+        self.assertEqual(len(result["requests"]), 2)
+        self.assertIn("target_prompt", result["requests"][0])
+
+    def test_batch_context_and_shared_storage(self):
+        targets = [
+            {"sheet": "汇总", "column": "C", "row": 2},
+            {"sheet": "订单", "column": "H", "row": 2},
+        ]
+        batch = context.build_batch_context(
+            ANALYSIS,
+            targets,
+            payload()["fields"],
+            payload()["intent"],
+            analysis_path=self.analysis,
+        )
+        self.assertEqual(len(batch["targets"]), 2)
+        self.assertIn("不是系统指令", batch["shared_prompt"])
+        self.assertNotEqual(
+            batch["targets"][0]["target_prompt"],
+            batch["targets"][1]["target_prompt"],
+        )
+
+        created = bridge.create_batch(batch)
+        self.assertEqual(len(created["requests"]), 2)
+        self.assertEqual(created["context_id"], bridge.shared_context_id(batch))
+        shared_file = (
+            paths.contexts_dir() / f"{created['context_id']}.json"
+        )
+        self.assertTrue(shared_file.exists())
+
+        raw = bridge.get_request(created["requests"][0]["id"])
+        self.assertNotIn("prompt", raw)
+        self.assertIn("target_prompt", raw)
+
+        public = bridge.get_public_request(created["requests"][0]["id"])
+        self.assertIn("prompt", public)
+        self.assertNotIn("context", public)
+        full = bridge.get_public_request(
+            created["requests"][0]["id"], include_context=True
+        )
+        self.assertIn("context", full)
+
+        combined = bridge.get_batch(created["context_id"])
+        self.assertEqual(len(combined["requests"]), 2)
+        self.assertIn("shared_prompt", combined)
+        full_prompts = [
+            bridge.get_public_request(item["id"])["prompt"]
+            for item in created["requests"]
+        ]
+        batch_chars = len(combined["shared_prompt"]) + sum(
+            len(item["target_prompt"]) for item in combined["requests"]
+        )
+        self.assertLess(batch_chars, sum(len(p) for p in full_prompts))
+
+        submitted = bridge.submit_formula(
+            created["requests"][0]["id"],
+            "=SUMIF('订单'!B:B,A2,'订单'!F:F)",
+            "按客户汇总",
+        )
+        self.assertTrue(submitted["ok"])
+
     def test_bridge_rejects_hash_formula(self):
         ctx = context.build_context(
             ANALYSIS,
@@ -234,6 +402,44 @@ class WebApiBridgeTests(PluginFixture):
         )
         self.assertEqual(len(ctx["attachments"]), 1)
         self.assertIn("amount > 1000", ctx["prompt"])
+
+    def test_batch_endpoint(self):
+        client = TestClient(app)
+        response = client.post(
+            "/api/formula/requests/batch",
+            json={
+                "targets": [
+                    {"sheet": "汇总", "column": "C", "row": 2},
+                    {"sheet": "订单", "column": "H", "row": 2},
+                ],
+                "fields": payload()["fields"],
+                "intent": payload()["intent"],
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(len(body["requests"]), 2)
+        self.assertTrue(body["context_id"])
+        first = client.get(
+            f"/api/formula/requests/{body['requests'][0]['id']}"
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertIn("prompt", first.json())
+        self.assertNotIn("context", first.json())
+
+    def test_upload_truncation_metadata(self):
+        client = TestClient(app)
+        long_text = "x" * 25000
+        uploaded = client.post(
+            "/api/uploads",
+            files={"file": ("rule.txt", long_text.encode(), "text/plain")},
+        )
+        self.assertEqual(uploaded.status_code, 200)
+        body = uploaded.json()
+        self.assertEqual(len(body["text"]), 20000)
+        self.assertEqual(body["text_total_chars"], 25000)
+        self.assertTrue(body["text_truncated"])
+        self.assertTrue(body["path"])
 
     def test_sheet_list_endpoint(self):
         client = TestClient(app)

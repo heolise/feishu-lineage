@@ -99,9 +99,27 @@ def list_pending_formula_requests() -> list[dict]:
 
 
 @mcp.tool()
-def get_formula_request(request_id: str) -> dict:
-    """Read a formula request, including the user's prompt and schema context."""
-    return bridge.get_request(request_id)
+def get_formula_request(
+    request_id: str, include_context: bool = False
+) -> dict:
+    """Read a formula request and its prompt.
+
+    The prompt already contains the schema, selected fields, attachments and
+    user intent. Set include_context=True only when you need the structured
+    context fields separately.
+    """
+    return bridge.get_public_request(request_id, include_context=include_context)
+
+
+@mcp.tool()
+def get_formula_batch(context_id: str) -> dict:
+    """Read a multi-target batch with the shared prompt counted once.
+
+    Return `shared_prompt` plus one small `target_prompt` per request. For each
+    request, generate with `shared_prompt + "\\n\\n" + target_prompt`, then call
+    submit_formula(request_id, ...).
+    """
+    return bridge.get_batch(context_id)
 
 
 @mcp.tool()

@@ -10,6 +10,7 @@ import FormulaWorkbench, {
 import AnalyzeBar from './components/AnalyzeBar'
 import FreshnessBar from './components/FreshnessBar'
 import WriteHistory from './components/WriteHistory'
+import { formatTimestamp } from './format'
 
 export default function App() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
@@ -132,7 +133,7 @@ export default function App() {
                 {analysis.spreadsheet.url}
               </a>
             ) : null}
-            <span> · 分析时间 {analysis.generated_at}</span>
+            <span> · 分析时间 {formatTimestamp(analysis.generated_at)}</span>
           </p>
         </div>
 
@@ -144,7 +145,7 @@ export default function App() {
           >
             写入历史
           </button>
-          <span className="stage-pill">阶段 3 · 本地运行</span>
+          <span className="stage-pill">本地运行</span>
         </div>
       </header>
 

@@ -9,6 +9,7 @@ import {
 import type { ClipboardEvent, KeyboardEvent, MouseEvent } from 'react'
 import {
   createFormulaRequest,
+  createFormulaRequestBatch,
   getFormulaRequest,
   submitFormula,
   uploadAttachment,
@@ -34,10 +35,14 @@ type RuleAttachment = {
   link?: string
   path?: string
   text?: string
+  text_total_chars?: number
+  text_truncated?: boolean
   uploading?: boolean
 }
 
 const MAX_ATTACHMENTS = 5
+const ATTACHMENT_MAX_CHARS = 8000
+const ATTACHMENT_TOTAL_CHARS = 16000
 const MAX_FILE_BYTES = 20 * 1024 * 1024
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
 const BLOCKED_EXTENSIONS = new Set([
@@ -78,6 +83,29 @@ function nextColumn(sheet: { columns: { letter: string }[] }): string {
     0,
   )
   return indexToLetter(last + 1)
+}
+
+function computeAttachmentBudget(
+  items: RuleAttachment[],
+): Record<string, { kept: number; total: number; truncated: boolean }> {
+  let remaining = ATTACHMENT_TOTAL_CHARS
+  const stats: Record<string, { kept: number; total: number; truncated: boolean }> = {}
+  for (const item of items) {
+    if (item.kind !== 'file' || item.uploading) continue
+    const text = item.text || ''
+    const total = Math.max(text.length, item.text_total_chars || 0)
+    if (!text) {
+      stats[item.id] = { kept: 0, total, truncated: total > 0 }
+      continue
+    }
+    const kept = Math.max(
+      0,
+      Math.min(text.length, ATTACHMENT_MAX_CHARS, remaining),
+    )
+    remaining -= kept
+    stats[item.id] = { kept, total, truncated: kept < total }
+  }
+  return stats
 }
 
 type FormulaTarget = {
@@ -632,6 +660,8 @@ const FormulaWorkbench = forwardRef<
                 size: uploaded.size || item.size,
                 path: uploaded.path,
                 text: uploaded.text,
+                text_total_chars: uploaded.text_total_chars,
+                text_truncated: uploaded.text_truncated,
                 uploading: false,
               }
             : item,
@@ -820,7 +850,58 @@ const FormulaWorkbench = forwardRef<
         path: item.path,
         link: item.link,
         text: item.text,
+        text_total_chars: item.text_total_chars,
+        text_truncated: item.text_truncated,
       }))
+
+    if (targets.length > 1) {
+      try {
+        const created = await createFormulaRequestBatch({
+          targets: targets.map((target) => ({
+            sheet: target.sheet,
+            column: target.column,
+            name: target.name,
+            row,
+          })),
+          fields,
+          intent: intent.trim(),
+          attachments: requestAttachments,
+        })
+        const ids = new Map(
+          created.requests.map((request) => [
+            `${request.target.sheet}!${request.target.column}`,
+            request.id,
+          ]),
+        )
+        const items: BatchItem[] = targets.map((target, index) => {
+          const id = ids.get(`${target.sheet}!${target.column}`)
+          if (id) {
+            return { id, target, formulaRow: row, status: 'pending' }
+          }
+          return {
+            id: `error-${Date.now()}-${index}`,
+            target,
+            formulaRow: row,
+            status: 'invalid',
+            result: { ok: false, error: '批量请求未返回该目标' },
+          }
+        })
+        setBatch(items)
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        setBatch(
+          targets.map((target, index) => ({
+            id: `error-${Date.now()}-${index}`,
+            target,
+            formulaRow: row,
+            status: 'invalid',
+            result: { ok: false, error: message },
+          })),
+        )
+      }
+      setSubmitting(false)
+      return
+    }
 
     const results = await Promise.allSettled(
       targets.map(async (target) => ({
@@ -931,12 +1012,18 @@ const FormulaWorkbench = forwardRef<
     window.setTimeout(() => setCopied(''), 1600)
   }
 
+  const attachmentBudget = computeAttachmentBudget(attachments)
+
   function attachmentMeta(item: RuleAttachment): string {
     if (item.kind === 'link') return '仅链接'
     if (item.uploading) return '解析中…'
     if (item.kind === 'image') return '图片'
-    if (item.text) {
-      return `${item.text.length} 字${item.text.length >= 20000 ? '（上限）' : ''}`
+    const stat = attachmentBudget[item.id]
+    if (item.text || (stat && stat.total > 0)) {
+      const kept = stat?.kept ?? item.text?.length ?? 0
+      const truncated = stat?.truncated ?? Boolean(item.text_truncated)
+      if (truncated && kept === 0) return '未发送 · 已截断'
+      return `${kept} 字${truncated ? ' · 已截断' : ''}`
     }
     return '未提取文本'
   }
@@ -949,14 +1036,29 @@ const FormulaWorkbench = forwardRef<
     if (item.kind === 'image') {
       return `${item.name}（图片会按本地路径交给 Agent 识别）`
     }
-    if (item.text) {
-      return `${item.name}（已提取 ${item.text.length} 字，随请求发送给 Agent）`
+    const stat = attachmentBudget[item.id]
+    if (item.text || (stat && stat.total > 0)) {
+      const kept = stat?.kept ?? item.text?.length ?? 0
+      const total = stat?.total ?? item.text?.length ?? 0
+      if (stat?.truncated) {
+        return `${item.name}（发送 ${kept} / 共 ${total} 字，已截断；完整文档在本地，路径随请求提供给 Agent）`
+      }
+      return `${item.name}（已提取 ${total} 字，随请求发送给 Agent）`
     }
     return `${item.name}（这个格式没有提取到文本，只传递文件信息）`
   }
 
   const previewItem =
     attachments.find((item) => item.id === previewAttachment) || null
+  const previewStat = previewItem
+    ? attachmentBudget[previewItem.id]
+    : undefined
+  const previewSent = previewItem?.text
+    ? previewStat?.kept ?? previewItem.text.length
+    : 0
+  const previewSentText = previewItem?.text
+    ? previewItem.text.slice(0, previewSent)
+    : ''
 
   return (
     <section className="panel workbench">
@@ -1022,6 +1124,7 @@ const FormulaWorkbench = forwardRef<
               min={1}
               value={row}
               onChange={(e) => setRow(Number(e.target.value) || 2)}
+              aria-label="示例行"
             />
           </div>
         </div>
@@ -1037,7 +1140,7 @@ const FormulaWorkbench = forwardRef<
         </div>
         {builderLocked ? (
           <p className="target-warning">
-            已有列在 MVP 不可写回；可以生成公式，但请新建空列写入。
+            已有列在当前版本不可写回；可以生成公式，但请新建空列写入。
           </p>
         ) : null}
         <div className="target-list">
@@ -1069,7 +1172,9 @@ const FormulaWorkbench = forwardRef<
           })}
         </div>
         {sourceTargets ? (
-          <p className="target-warning">会覆盖人工录入列</p>
+          <p className="target-warning">
+            源数据列包含人工录入，当前版本不可写回；请新建空列写入。
+          </p>
         ) : null}
 
         <SheetPreview sheetTitle={targetSheet} />
@@ -1363,7 +1468,9 @@ const FormulaWorkbench = forwardRef<
             <div className="attachment-preview-head">
               <strong>{previewItem.name}</strong>
               <span>
-                {previewItem.text.length} 字 · 随请求发送给 Agent
+                {previewStat?.truncated
+                  ? `发送 ${previewSent} / 原 ${previewStat.total} 字 · 已截断`
+                  : `${previewSent} 字 · 随请求发送给 Agent`}
               </span>
               <button
                 type="button"
@@ -1374,10 +1481,16 @@ const FormulaWorkbench = forwardRef<
               </button>
             </div>
             <pre>
-              {previewItem.text.slice(0, 2000)}
-              {previewItem.text.length > 2000 ? '\n…' : ''}
+              {previewSent > 0
+                ? previewSentText.slice(0, 2000)
+                : `（未发送文本，完整文档在本地：${previewItem.path || ''}）`}
+              {previewSent > 2000 ? '\n…' : ''}
             </pre>
-            {previewItem.text.length > 2000 ? (
+            {previewStat?.truncated ? (
+              <p className="attachment-note">
+                已按预算截断：单文件最多 8000 字，总计最多 16000 字；完整文档保存在本地，路径会随请求提供给 Agent。
+              </p>
+            ) : previewSent > 2000 ? (
               <p className="attachment-note">这里只预览前 2000 字。</p>
             ) : null}
           </div>
@@ -1391,6 +1504,7 @@ const FormulaWorkbench = forwardRef<
             role="textbox"
             aria-multiline="true"
             aria-label="公式意图"
+            data-placeholder="用大白话描述你想要的公式，例如：金额大于 1000 写“大单”，否则写“小单”"
             onInput={syncEditor}
             onClick={handleEditorClick}
             onKeyDown={handleEditorKeyDown}

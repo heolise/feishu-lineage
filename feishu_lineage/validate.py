@@ -90,7 +90,9 @@ def validate_formula(
                 None,
             )
         if col and col.get("role") == "source":
-            warnings.append("目标列是源数据列，会覆盖人工录入列")
+            warnings.append(
+                "目标列是源数据列，包含人工录入，当前版本不可写回（仅生成公式）"
+            )
 
     if not formula.startswith("="):
         errors.append("公式必须以 = 开头")

@@ -1413,6 +1413,12 @@ textarea {
   box-shadow: 0 0 0 3px rgba(15, 76, 92, 0.1);
 }
 
+.intent-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #9aa3af;
+  pointer-events: none;
+}
+
 .composer {
   position: relative;
   margin: 12px 21px 20px;
@@ -2240,9 +2246,12 @@ textarea {
   font-style: italic;
 }
 
-.preview-omitted {
-  padding: 6px;
+.preview-gap-row td {
+  padding: 5px 7px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #f8fafc;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 10px;
   text-align: center;
 }

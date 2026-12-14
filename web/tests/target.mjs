@@ -12,12 +12,12 @@ try {
   }
   await page.getByLabel('目标 sheet').selectOption('汇总')
 
-  // 源数据列：允许，但必须提示会覆盖人工录入。
+  // 源数据列：允许生成公式，但必须提示当前版本不可写回。
   await page.getByLabel('目标列').fill('A')
   await page.getByRole('button', { name: '添加目标' }).click()
   await page.waitForSelector('.target-warning')
   const warning = (await page.locator('.target-warning').innerText()).trim()
-  if (!warning.includes('会覆盖人工录入列')) {
+  if (!warning.includes('当前版本不可写回')) {
     throw new Error(`unexpected target warning: ${warning}`)
   }
 

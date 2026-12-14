@@ -41,12 +41,12 @@ def _safe_name(name: str) -> str:
     return re.sub(r"[^\w.\- ()一-鿿]", "_", base)[:160] or "file"
 
 
-def _extract_text(path: Path, suffix: str) -> str:
+def _extract_text(path: Path, suffix: str) -> tuple[str, int]:
+    """Return (text capped at MAX_TEXT_CHARS, total extracted character count)."""
     try:
         if suffix in TEXT_EXTENSIONS:
-            return path.read_text(encoding="utf-8", errors="replace")[
-                :MAX_TEXT_CHARS
-            ]
+            raw = path.read_text(encoding="utf-8", errors="replace")
+            return raw[:MAX_TEXT_CHARS], len(raw)
         if suffix == "docx":
             import docx
 
@@ -55,29 +55,39 @@ def _extract_text(path: Path, suffix: str) -> str:
             for table in doc.tables:
                 for row in table.rows:
                     parts.append(" | ".join(c.text for c in row.cells))
-            return "\n".join(parts)[:MAX_TEXT_CHARS]
+            full = "\n".join(parts)
+            return full[:MAX_TEXT_CHARS], len(full)
         if suffix == "xlsx":
             import openpyxl
 
             workbook = openpyxl.load_workbook(
                 str(path), read_only=True, data_only=True
             )
-            parts = []
+            parts: list[str] = []
+            used = 0
+            total = 0
+
+            def add_line(line: str) -> None:
+                nonlocal used, total
+                total += len(line) + (1 if total else 0)
+                if used < MAX_TEXT_CHARS:
+                    parts.append(line)
+                    used += len(line) + 1
+
             for sheet in workbook.worksheets:
-                parts.append(f"# {sheet.title}")
+                add_line(f"# {sheet.title}")
                 for row in sheet.iter_rows(values_only=True):
                     if any(value is not None for value in row):
-                        parts.append(
-                            " | ".join("" if value is None else str(value) for value in row)
+                        add_line(
+                            " | ".join(
+                                "" if value is None else str(value)
+                                for value in row
+                            )
                         )
-                    if sum(len(part) for part in parts) > MAX_TEXT_CHARS:
-                        break
-                if sum(len(part) for part in parts) > MAX_TEXT_CHARS:
-                    break
-            return "\n".join(parts)[:MAX_TEXT_CHARS]
+            return "\n".join(parts)[:MAX_TEXT_CHARS], total
     except Exception:  # noqa: BLE001
-        return ""
-    return ""
+        return "", 0
+    return "", 0
 
 
 def save_upload(upload: UploadFile) -> dict:
@@ -99,7 +109,7 @@ def save_upload(upload: UploadFile) -> dict:
         kind = "image"
     else:
         kind = "file"
-    text = _extract_text(path, suffix)
+    text, total_chars = _extract_text(path, suffix)
     return {
         "id": attachment_id,
         "kind": kind,
@@ -108,4 +118,6 @@ def save_upload(upload: UploadFile) -> dict:
         "size": len(data),
         "path": str(path),
         "text": text,
+        "text_total_chars": total_chars,
+        "text_truncated": len(text) < total_chars,
     }

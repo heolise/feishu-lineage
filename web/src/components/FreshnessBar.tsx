@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { analyzeSheet, checkFreshness } from '../api'
+import { formatTimestamp } from '../format'
 import type { Analysis, FreshnessResult } from '../types'
 
 const STALE_AFTER_SECONDS = 6 * 60 * 60
@@ -129,7 +130,7 @@ export default function FreshnessBar({
             <strong>{title}</strong>
             {result?.ok ? (
               <span className="freshness-meta">
-                分析时间 {analysis.generated_at}
+                分析时间 {formatTimestamp(analysis.generated_at)}
               </span>
             ) : null}
           </div>

@@ -70,11 +70,12 @@ feishu-lineage submit --request-id <ID> --formula "=..."
 UI 的“提交给 Agent”**不会调用 LLM**，而是：
 
 0. 粘贴链接，点“获取可选 sheet”，勾选要分析的表；清空 = 全部。
-1. 选目标 sheet + 目标列（目标列可输入新列字母，如 `H`；源数据列会提示覆盖人工录入）。
+1. 选目标 sheet + 目标列（目标列可输入新列字母，如 `H`；源数据列会提示当前版本不可写回）。
 2. UI 把“目标 + 点选字段 + 提示词”写入 `~/.feishu-lineage/requests/<id>.json`，状态 `pending`。
 3. 任意 MCP agent 调用：
-   - `list_pending_formula_requests()` → 找到待处理请求
-   - `get_formula_request(id)` → 拿到用户提示词和 schema 上下文
+   - `list_pending_formula_requests()` → 找到待处理请求（批量请求带同一 `context_id`）
+   - 单个请求：`get_formula_request(id)` → 拿到精简 prompt（默认不含重复 context）
+   - 多目标批量：`get_formula_batch(context_id)` → 一次拿共享 `shared_prompt` + 每个请求的 `target_prompt`，按 `shared_prompt + "\n\n" + target_prompt` 拼接
    - 用**自己的模型**生成公式
    - `submit_formula(id, formula, explanation, assumptions, warnings)` → 校验并回写
 4. UI 每秒轮询同一个文件，显示公式/解释/警告。
@@ -119,11 +120,18 @@ UI 的“提交给 Agent”**不会调用 LLM**，而是：
 | `get_lineage` | 读取列级血缘 |
 | `get_column_context` | 某目标列的 schema/公式上下文 |
 | `list_pending_formula_requests` | UI 里待处理的公式请求 |
-| `get_formula_request` | 读取完整请求（含 prompt） |
+| `get_formula_request` | 读取请求（默认只返回精简 prompt；`include_context=True` 才带结构化 context） |
+| `get_formula_batch` | 读取批量请求：共享 `shared_prompt` 只返回一次 + 各目标 `target_prompt` |
 | `submit_formula` | 回写公式，自动校验 |
 | `validate_formula` | 提交前校验 |
 
-## 6. 数据与安全
+## 6. 附件预算
+
+- 每个文档提取文本上限 20000 字；发送给 agent 时按**单文件 8000 字、总计 16000 字**预算截断。
+- 每个附件都带 `text_total_chars`、`text_truncated` 和本地 `path`；被截断时 prompt 会提示 agent 需要时读取本地全文。
+- UI 在附件 chip 和预览面板显示「已截断」。
+
+## 7. 数据与安全
 
 - 默认数据目录：`~/.feishu-lineage/`
   - `analysis.json`、`fetched.json`、`requests/`
@@ -134,7 +142,7 @@ UI 的“提交给 Agent”**不会调用 LLM**，而是：
 - 插件不持有 LLM API key；公式由调用方 agent 生成。
 - 飞书数据经 `lark-cli` 读取；写回必须经过 UI 预览、用户确认，只写目标范围。
 
-## 7. 分发前 TODO
+## 8. 分发前 TODO
 
 - 发布到 PyPI（当前 wheel 已可本地安装）。
 - 选择 LICENSE（MIT/Apache-2.0 等）。

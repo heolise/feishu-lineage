@@ -107,6 +107,33 @@ export async function createFormulaRequest(
   return body as FormulaRequestCreated
 }
 
+export async function createFormulaRequestBatch(payload: {
+  targets: { sheet: string; column: string; name?: string; row?: number }[]
+  fields: FormulaRequest['fields']
+  intent: string
+  attachments?: FormulaRequest['attachments']
+}): Promise<{
+  ok: boolean
+  batch_id: string
+  context_id: string
+  requests: {
+    id: string
+    status: string
+    target: { sheet: string; column: string; name?: string; row?: number }
+  }[]
+}> {
+  const res = await fetch('/api/formula/requests/batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `创建请求失败：${res.status}`)
+  }
+  return body
+}
+
 export async function getFormulaRequest(
   id: string,
 ): Promise<FormulaRequestRecord> {
@@ -207,6 +234,8 @@ export async function uploadAttachment(file: File): Promise<{
   size?: number
   path?: string
   text?: string
+  text_total_chars?: number
+  text_truncated?: boolean
 }> {
   const body = new FormData()
   body.append('file', file)

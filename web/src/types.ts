@@ -104,6 +104,8 @@ export interface FormulaAttachment {
   path?: string
   link?: string
   text?: string
+  text_total_chars?: number
+  text_truncated?: boolean
 }
 
 export interface FormulaRequest {
@@ -245,6 +247,8 @@ export interface SheetPreviewData {
   columns: { letter: string; name: string; role: string }[]
   rows: PreviewRow[]
   omitted?: number
+  head_count?: number
+  total_columns?: number
 }
 
 export interface WriteUndoResult {

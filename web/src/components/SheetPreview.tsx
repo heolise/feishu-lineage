@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { loadPreview } from '../api'
 import type { SheetPreviewData } from '../types'
 
@@ -41,11 +41,12 @@ export default function SheetPreview({ sheetTitle }: { sheetTitle: string }) {
   if (error) return null
   if (!data) return null
 
-  const columns = data.columns.slice(0, 8)
+  const columns = data.columns
   const range =
     data.data_start_row && data.data_end_row
       ? `数据 ${data.data_start_row}–${data.data_end_row}`
       : '没有识别到数据行'
+  const headCount = data.head_count || 0
 
   return (
     <div className="sheet-preview">
@@ -57,7 +58,9 @@ export default function SheetPreview({ sheetTitle }: { sheetTitle: string }) {
         <div className="sheet-preview-meta">
           <span>表头第 {data.header_row} 行</span>
           <span>{range}</span>
-          <span>{data.row_count} 行</span>
+          <span>
+            显示 {data.rows.length} / 共 {data.row_count} 行
+          </span>
         </div>
       </div>
       <div className="sheet-preview-scroll">
@@ -74,32 +77,36 @@ export default function SheetPreview({ sheetTitle }: { sheetTitle: string }) {
             </tr>
           </thead>
           <tbody>
-            {data.rows.map((row) => (
-              <tr key={row.row} className={`preview-row ${row.type}`}>
-                <td className="preview-row-num">{row.row}</td>
-                <td>
-                  <span className={`preview-type ${row.type}`}>
-                    {ROW_LABEL[row.type] || row.type}
-                  </span>
-                </td>
-                {columns.map((column, index) => {
-                  const cell = row.cells[index]
-                  const text = cell?.formula || cell?.value || ''
-                  return (
-                    <td key={column.letter} title={text}>
-                      {text}
+            {data.rows.map((row, rowIndex) => (
+              <Fragment key={row.row}>
+                {data.omitted && headCount > 0 && rowIndex === headCount ? (
+                  <tr className="preview-gap-row">
+                    <td colSpan={columns.length + 2}>
+                      中间省略 {data.omitted} 行
                     </td>
-                  )
-                })}
-              </tr>
+                  </tr>
+                ) : null}
+                <tr className={`preview-row ${row.type}`}>
+                  <td className="preview-row-num">{row.row}</td>
+                  <td>
+                    <span className={`preview-type ${row.type}`}>
+                      {ROW_LABEL[row.type] || row.type}
+                    </span>
+                  </td>
+                  {columns.map((column, index) => {
+                    const cell = row.cells[index]
+                    const text = cell?.formula || cell?.value || ''
+                    return (
+                      <td key={column.letter} title={text}>
+                        {text}
+                      </td>
+                    )
+                  })}
+                </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
-        {data.omitted ? (
-          <div className="preview-omitted">
-            中间省略 {data.omitted} 行
-          </div>
-        ) : null}
       </div>
     </div>
   )

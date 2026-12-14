@@ -100,7 +100,7 @@ npm run test:target
 
 - 目标 sheet 只列已分析的 sheet
 - 目标列可以输入已有列（如 `A`）或新列字母（如 `Z`）
-- 选源数据列 `A` → 出现“会覆盖人工录入列”
+- 选源数据列 `A` → 出现“当前版本不可写回”提示
 - 输入新列 `Z` → 提示消失，`CURRENT TARGET` 显示 `汇总!Z`
 - 提交请求的 `target.column = Z`，prompt 标记“新列”
 
