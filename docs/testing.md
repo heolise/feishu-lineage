@@ -236,10 +236,6 @@ curl -s -X POST http://127.0.0.1:8000/api/formula/requests/<ID>/submit \
 
 ## 7. 截图
 
-最终截图放在 `docs/screenshots/`：
-
-- `web-legend-bar.png`：当前主界面
-- `formula-generation.png`：公式生成结果
-- `token-editor.png`：输入框里的彩色字段 token 与 ×
+UI 截图在本地运行测试时生成到 `work/`（已 gitignore），不随仓库提交；需要给文档用时请使用脱敏后的示例表链接重新截图。
 
 过程截图不要放进仓库根目录，统一由 `work/` 承载并在 `.gitignore` 中忽略。

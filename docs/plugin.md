@@ -9,18 +9,19 @@
 
 ## 1. 安装
 
-已构建 wheel：
+从仓库源码安装（推荐）：
 
 ```bash
-uv pip install dist/feishu_lineage-0.1.0-py3-none-any.whl
-# 或
-python -m pip install dist/feishu_lineage-0.1.0-py3-none-any.whl
+python -m pip install .
+# 或开发模式（含测试依赖）
+python -m pip install -e ".[dev]"
 ```
 
-本地开发：
+可选：先构建 wheel 再安装：
 
 ```bash
-python -m pip install -e .
+python -m pip wheel . --no-deps -w dist
+python -m pip install dist/feishu_lineage-0.1.0-py3-none-any.whl
 ```
 
 安装后有两个入口：

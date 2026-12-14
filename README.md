@@ -11,11 +11,17 @@
 
 ## 安装
 
+需要 Python 3.10+，以及已登录 user 身份的 `lark-cli`。
+
 ```bash
-# 本地 wheel
-uv pip install dist/feishu_lineage-0.1.0-py3-none-any.whl
-# 或开发模式
-python -m pip install -e .
+# 从仓库安装（推荐）
+python -m pip install .
+# 或开发模式（含测试依赖）
+python -m pip install -e ".[dev]"
+
+# 可选：先构建 wheel 再安装
+python -m pip wheel . --no-deps -w dist
+python -m pip install dist/feishu_lineage-0.1.0-py3-none-any.whl
 ```
 
 ```bash
@@ -111,13 +117,16 @@ dist/                           # wheel 构建产物（gitignore）
 
 - 依赖 `lark-cli` 已登录 user 身份；普通飞书用户“零安装”需要后续做 OAuth/妙搭/托管。
 - 插件不调用 LLM；必须有一个 MCP/CLI agent 来生成公式。
-- 写回只允许公式列/空列；源数据、混合列默认禁止；必须预览并由用户输入确认文本。
+- 写回只允许新列/空列；源数据、公式、混合列均禁止；必须预览并由用户输入确认文本。
 - 新建列写回会在目标表头行创建表头。
 - 写接口只接受本地工作台 Origin，并绑定完整计划 token；MCP 不暴露写入工具。
-- 本地 API 没有登录鉴权，不要暴露公网。
 - 列级血缘，静态配方视图；`INDIRECT/OFFSET` 无法静态追踪；`IMPORTRANGE` 不递归。
-- 本地工具，无登录/多租户；API 没有鉴权，不要暴露公网。
+- 本地工具，无登录/多租户；本地 API 没有鉴权，不要暴露公网。
 
 ## 开发脚本
 
 `start_web.py` 保留为开发启动脚本（Vite/插件 UI）；正式入口统一用 `feishu-lineage ui` / `feishu-lineage mcp`。
+
+## 许可证
+
+[MIT](LICENSE)

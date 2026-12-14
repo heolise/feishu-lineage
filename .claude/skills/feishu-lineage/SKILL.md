@@ -57,7 +57,7 @@ python -I -m feishu_lineage.fetch \
 ### 2. 分析
 
 ```bash
-python -I .claude/skills/feishu-lineage/scripts/analyze_lineage.py \
+python -I -m feishu_lineage.analyze \
   --input work/fetched.json \
   --out work/analysis.json
 ```

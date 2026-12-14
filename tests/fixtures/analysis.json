@@ -1,585 +1,585 @@
-{
-  "spreadsheet": {
-    "title": "测试",
-    "url": "https://example.feishu.cn/sheets/DEMO_TOKEN",
-    "token": "DEMO_TOKEN",
-    "fetched_at": "2026-12-10T21:34:15+08:00"
-  },
-  "generated_at": "2026-12-10T21:34:33+08:00",
-  "sheets": [
-    {
-      "sheet_id": "3fDwty",
-      "title": "汇总",
-      "header_row": 1,
-      "row_count": 4,
-      "column_count": 5,
-      "columns": [
-        {
-          "letter": "A",
-          "name": "客户",
-          "role": "source",
-          "non_empty": 3,
-          "formula_count": 0,
-          "formula_ratio": 0.0,
-          "sample_values": [
-            "甲公司",
-            "乙公司",
-            "丙公司"
-          ],
-          "patterns": [],
-          "dependencies": []
-        },
-        {
-          "letter": "B",
-          "name": "订单数",
-          "role": "formula",
-          "non_empty": 3,
-          "formula_count": 3,
-          "formula_ratio": 1.0,
-          "sample_values": [],
-          "patterns": [
-            {
-              "formula": "=COUNTIF('订单'!B:B,A#)",
-              "count": 3,
-              "example_cell": "B2",
-              "example_formula": "=COUNTIF('订单'!B:B,A2)",
-              "sample_value": "2",
-              "dependencies": [
-                {
-                  "sheet": "订单",
-                  "column": "B"
-                },
-                {
-                  "sheet": "汇总",
-                  "column": "A"
-                }
-              ],
-              "dynamic": false,
-              "external": [],
-              "unresolved": []
-            }
-          ],
-          "dependencies": [
-            {
-              "sheet": "汇总",
-              "column": "A",
-              "count": 3
-            },
-            {
-              "sheet": "订单",
-              "column": "B",
-              "count": 3
-            }
-          ]
-        },
-        {
-          "letter": "C",
-          "name": "总金额",
-          "role": "formula",
-          "non_empty": 3,
-          "formula_count": 3,
-          "formula_ratio": 1.0,
-          "sample_values": [],
-          "patterns": [
-            {
-              "formula": "=SUMIF('订单'!B:B,A#,'订单'!F:F)",
-              "count": 3,
-              "example_cell": "C2",
-              "example_formula": "=SUMIF('订单'!B:B,A2,'订单'!F:F)",
-              "sample_value": "1695",
-              "dependencies": [
-                {
-                  "sheet": "订单",
-                  "column": "B"
-                },
-                {
-                  "sheet": "订单",
-                  "column": "F"
-                },
-                {
-                  "sheet": "汇总",
-                  "column": "A"
-                }
-              ],
-              "dynamic": false,
-              "external": [],
-              "unresolved": []
-            }
-          ],
-          "dependencies": [
-            {
-              "sheet": "汇总",
-              "column": "A",
-              "count": 3
-            },
-            {
-              "sheet": "订单",
-              "column": "B",
-              "count": 3
-            },
-            {
-              "sheet": "订单",
-              "column": "F",
-              "count": 3
-            }
-          ]
-        },
-        {
-          "letter": "D",
-          "name": "平均金额",
-          "role": "formula",
-          "non_empty": 3,
-          "formula_count": 3,
-          "formula_ratio": 1.0,
-          "sample_values": [],
-          "patterns": [
-            {
-              "formula": "=C#/B#",
-              "count": 3,
-              "example_cell": "D2",
-              "example_formula": "=C2/B2",
-              "sample_value": "847.5",
-              "dependencies": [
-                {
-                  "sheet": "汇总",
-                  "column": "C"
-                },
-                {
-                  "sheet": "汇总",
-                  "column": "B"
-                }
-              ],
-              "dynamic": false,
-              "external": [],
-              "unresolved": []
-            }
-          ],
-          "dependencies": [
-            {
-              "sheet": "汇总",
-              "column": "B",
-              "count": 3
-            },
-            {
-              "sheet": "汇总",
-              "column": "C",
-              "count": 3
-            }
-          ]
-        },
-        {
-          "letter": "E",
-          "name": "动态引用",
-          "role": "formula",
-          "non_empty": 3,
-          "formula_count": 3,
-          "formula_ratio": 1.0,
-          "sample_values": [],
-          "patterns": [
-            {
-              "formula": "=INDIRECT(\"订单!C2\")",
-              "count": 1,
-              "example_cell": "E2",
-              "example_formula": "=INDIRECT(\"订单!C2\")",
-              "sample_value": "1000",
-              "dependencies": [],
-              "dynamic": true,
-              "external": [],
-              "unresolved": []
-            },
-            {
-              "formula": "=INDIRECT(\"订单!C3\")",
-              "count": 1,
-              "example_cell": "E3",
-              "example_formula": "=INDIRECT(\"订单!C3\")",
-              "sample_value": "2000",
-              "dependencies": [],
-              "dynamic": true,
-              "external": [],
-              "unresolved": []
-            },
-            {
-              "formula": "=INDIRECT(\"订单!C4\")",
-              "count": 1,
-              "example_cell": "E4",
-              "example_formula": "=INDIRECT(\"订单!C4\")",
-              "sample_value": "500",
-              "dependencies": [],
-              "dynamic": true,
-              "external": [],
-              "unresolved": []
-            }
-          ],
-          "dependencies": []
-        }
-      ],
-      "edges": [
-        {
-          "from_sheet": "汇总",
-          "from_col": "B",
-          "from_name": "订单数",
-          "to_sheet": "汇总",
-          "to_col": "A",
-          "count": 3
-        },
-        {
-          "from_sheet": "汇总",
-          "from_col": "B",
-          "from_name": "订单数",
-          "to_sheet": "订单",
-          "to_col": "B",
-          "count": 3
-        },
-        {
-          "from_sheet": "汇总",
-          "from_col": "C",
-          "from_name": "总金额",
-          "to_sheet": "汇总",
-          "to_col": "A",
-          "count": 3
-        },
-        {
-          "from_sheet": "汇总",
-          "from_col": "C",
-          "from_name": "总金额",
-          "to_sheet": "订单",
-          "to_col": "B",
-          "count": 3
-        },
-        {
-          "from_sheet": "汇总",
-          "from_col": "C",
-          "from_name": "总金额",
-          "to_sheet": "订单",
-          "to_col": "F",
-          "count": 3
-        },
-        {
-          "from_sheet": "汇总",
-          "from_col": "D",
-          "from_name": "平均金额",
-          "to_sheet": "汇总",
-          "to_col": "B",
-          "count": 3
-        },
-        {
-          "from_sheet": "汇总",
-          "from_col": "D",
-          "from_name": "平均金额",
-          "to_sheet": "汇总",
-          "to_col": "C",
-          "count": 3
-        }
-      ],
-      "cross_sheet_edges": [
-        {
-          "from_sheet": "汇总",
-          "from_col": "B",
-          "from_name": "订单数",
-          "to_sheet": "订单",
-          "to_col": "B",
-          "count": 3
-        },
-        {
-          "from_sheet": "汇总",
-          "from_col": "C",
-          "from_name": "总金额",
-          "to_sheet": "订单",
-          "to_col": "B",
-          "count": 3
-        },
-        {
-          "from_sheet": "汇总",
-          "from_col": "C",
-          "from_name": "总金额",
-          "to_sheet": "订单",
-          "to_col": "F",
-          "count": 3
-        }
-      ],
-      "external_edges": [],
-      "external_refs": [],
-      "warnings": [
-        "E 列含 INDIRECT/OFFSET，动态引用无法静态追踪"
-      ]
-    },
-    {
-      "sheet_id": "e24b5d",
-      "title": "订单",
-      "header_row": 1,
-      "row_count": 6,
-      "column_count": 7,
-      "columns": [
-        {
-          "letter": "A",
-          "name": "订单号",
-          "role": "source",
-          "non_empty": 5,
-          "formula_count": 0,
-          "formula_ratio": 0.0,
-          "sample_values": [
-            "A001",
-            "A002",
-            "A003"
-          ],
-          "patterns": [],
-          "dependencies": []
-        },
-        {
-          "letter": "B",
-          "name": "客户",
-          "role": "source",
-          "non_empty": 5,
-          "formula_count": 0,
-          "formula_ratio": 0.0,
-          "sample_values": [
-            "甲公司",
-            "乙公司",
-            "甲公司"
-          ],
-          "patterns": [],
-          "dependencies": []
-        },
-        {
-          "letter": "C",
-          "name": "金额",
-          "role": "source",
-          "non_empty": 5,
-          "formula_count": 0,
-          "formula_ratio": 0.0,
-          "sample_values": [
-            "1000",
-            "2000",
-            "500"
-          ],
-          "patterns": [],
-          "dependencies": []
-        },
-        {
-          "letter": "D",
-          "name": "税率",
-          "role": "source",
-          "non_empty": 5,
-          "formula_count": 0,
-          "formula_ratio": 0.0,
-          "sample_values": [
-            "0.13",
-            "0.13",
-            "0.13"
-          ],
-          "patterns": [],
-          "dependencies": []
-        },
-        {
-          "letter": "E",
-          "name": "税额",
-          "role": "formula",
-          "non_empty": 5,
-          "formula_count": 5,
-          "formula_ratio": 1.0,
-          "sample_values": [],
-          "patterns": [
-            {
-              "formula": "=C#*D#",
-              "count": 5,
-              "example_cell": "E2",
-              "example_formula": "=C2*D2",
-              "sample_value": "130",
-              "dependencies": [
-                {
-                  "sheet": "订单",
-                  "column": "C"
-                },
-                {
-                  "sheet": "订单",
-                  "column": "D"
-                }
-              ],
-              "dynamic": false,
-              "external": [],
-              "unresolved": []
-            }
-          ],
-          "dependencies": [
-            {
-              "sheet": "订单",
-              "column": "C",
-              "count": 5
-            },
-            {
-              "sheet": "订单",
-              "column": "D",
-              "count": 5
-            }
-          ]
-        },
-        {
-          "letter": "F",
-          "name": "含税金额",
-          "role": "formula",
-          "non_empty": 5,
-          "formula_count": 5,
-          "formula_ratio": 1.0,
-          "sample_values": [],
-          "patterns": [
-            {
-              "formula": "=C#+E#",
-              "count": 5,
-              "example_cell": "F2",
-              "example_formula": "=C2+E2",
-              "sample_value": "1130",
-              "dependencies": [
-                {
-                  "sheet": "订单",
-                  "column": "C"
-                },
-                {
-                  "sheet": "订单",
-                  "column": "E"
-                }
-              ],
-              "dynamic": false,
-              "external": [],
-              "unresolved": []
-            }
-          ],
-          "dependencies": [
-            {
-              "sheet": "订单",
-              "column": "C",
-              "count": 5
-            },
-            {
-              "sheet": "订单",
-              "column": "E",
-              "count": 5
-            }
-          ]
-        },
-        {
-          "letter": "G",
-          "name": "备注",
-          "role": "mixed",
-          "non_empty": 4,
-          "formula_count": 1,
-          "formula_ratio": 0.25,
-          "sample_values": [
-            "首单",
-            "加急",
-            "新客户"
-          ],
-          "patterns": [
-            {
-              "formula": "=IF(C#>800,\"大单\",\"小单\")",
-              "count": 1,
-              "example_cell": "G4",
-              "example_formula": "=IF(C4>800,\"大单\",\"小单\")",
-              "sample_value": "小单",
-              "dependencies": [
-                {
-                  "sheet": "订单",
-                  "column": "C"
-                }
-              ],
-              "dynamic": false,
-              "external": [],
-              "unresolved": []
-            }
-          ],
-          "dependencies": [
-            {
-              "sheet": "订单",
-              "column": "C",
-              "count": 1
-            }
-          ]
-        }
-      ],
-      "edges": [
-        {
-          "from_sheet": "订单",
-          "from_col": "E",
-          "from_name": "税额",
-          "to_sheet": "订单",
-          "to_col": "C",
-          "count": 5
-        },
-        {
-          "from_sheet": "订单",
-          "from_col": "E",
-          "from_name": "税额",
-          "to_sheet": "订单",
-          "to_col": "D",
-          "count": 5
-        },
-        {
-          "from_sheet": "订单",
-          "from_col": "F",
-          "from_name": "含税金额",
-          "to_sheet": "订单",
-          "to_col": "C",
-          "count": 5
-        },
-        {
-          "from_sheet": "订单",
-          "from_col": "F",
-          "from_name": "含税金额",
-          "to_sheet": "订单",
-          "to_col": "E",
-          "count": 5
-        },
-        {
-          "from_sheet": "订单",
-          "from_col": "G",
-          "from_name": "备注",
-          "to_sheet": "订单",
-          "to_col": "C",
-          "count": 1
-        }
-      ],
-      "cross_sheet_edges": [],
-      "external_edges": [],
-      "external_refs": [],
-      "warnings": []
-    }
-  ],
-  "global": {
-    "role_counts": {
-      "source": 5,
-      "formula": 6,
-      "mixed": 1,
-      "empty": 0
-    },
-    "sheet_edges": [
-      {
-        "from_sheet": "订单",
-        "to_sheet": "订单",
-        "count": 21
-      },
-      {
-        "from_sheet": "汇总",
-        "to_sheet": "汇总",
-        "count": 12
-      },
-      {
-        "from_sheet": "订单",
-        "to_sheet": "汇总",
-        "count": 9
-      }
-    ],
-    "external_refs": [],
-    "cycles": [],
-    "warnings": [
-      "E 列含 INDIRECT/OFFSET，动态引用无法静态追踪"
-    ]
-  },
-  "assumptions": {
-    "header_row": "默认取第一行“有多个文本单元格”的行；可用 --header-row 覆盖",
-    "formula_column": "公式单元格占非空单元格 >= 80% 视为公式列",
-    "source_column": "非公式、人工录入的列",
-    "primary_key": "MVP 不做主键判定",
-    "granularity": "列级；同一列不同公式按模式聚合",
-    "importrange": "只标外部引用，不递归读取源文件",
-    "dynamic_refs": "INDIRECT/OFFSET 等动态引用无法静态追踪"
-  }
+{
+  "spreadsheet": {
+    "title": "测试",
+    "url": "https://example.feishu.cn/sheets/DEMO_TOKEN",
+    "token": "DEMO_TOKEN",
+    "fetched_at": "2026-12-10T21:34:15+08:00"
+  },
+  "generated_at": "2026-12-10T21:34:33+08:00",
+  "sheets": [
+    {
+      "sheet_id": "3fDwty",
+      "title": "汇总",
+      "header_row": 1,
+      "row_count": 4,
+      "column_count": 5,
+      "columns": [
+        {
+          "letter": "A",
+          "name": "客户",
+          "role": "source",
+          "non_empty": 3,
+          "formula_count": 0,
+          "formula_ratio": 0.0,
+          "sample_values": [
+            "甲公司",
+            "乙公司",
+            "丙公司"
+          ],
+          "patterns": [],
+          "dependencies": []
+        },
+        {
+          "letter": "B",
+          "name": "订单数",
+          "role": "formula",
+          "non_empty": 3,
+          "formula_count": 3,
+          "formula_ratio": 1.0,
+          "sample_values": [],
+          "patterns": [
+            {
+              "formula": "=COUNTIF('订单'!B:B,A#)",
+              "count": 3,
+              "example_cell": "B2",
+              "example_formula": "=COUNTIF('订单'!B:B,A2)",
+              "sample_value": "2",
+              "dependencies": [
+                {
+                  "sheet": "订单",
+                  "column": "B"
+                },
+                {
+                  "sheet": "汇总",
+                  "column": "A"
+                }
+              ],
+              "dynamic": false,
+              "external": [],
+              "unresolved": []
+            }
+          ],
+          "dependencies": [
+            {
+              "sheet": "汇总",
+              "column": "A",
+              "count": 3
+            },
+            {
+              "sheet": "订单",
+              "column": "B",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "letter": "C",
+          "name": "总金额",
+          "role": "formula",
+          "non_empty": 3,
+          "formula_count": 3,
+          "formula_ratio": 1.0,
+          "sample_values": [],
+          "patterns": [
+            {
+              "formula": "=SUMIF('订单'!B:B,A#,'订单'!F:F)",
+              "count": 3,
+              "example_cell": "C2",
+              "example_formula": "=SUMIF('订单'!B:B,A2,'订单'!F:F)",
+              "sample_value": "1695",
+              "dependencies": [
+                {
+                  "sheet": "订单",
+                  "column": "B"
+                },
+                {
+                  "sheet": "订单",
+                  "column": "F"
+                },
+                {
+                  "sheet": "汇总",
+                  "column": "A"
+                }
+              ],
+              "dynamic": false,
+              "external": [],
+              "unresolved": []
+            }
+          ],
+          "dependencies": [
+            {
+              "sheet": "汇总",
+              "column": "A",
+              "count": 3
+            },
+            {
+              "sheet": "订单",
+              "column": "B",
+              "count": 3
+            },
+            {
+              "sheet": "订单",
+              "column": "F",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "letter": "D",
+          "name": "平均金额",
+          "role": "formula",
+          "non_empty": 3,
+          "formula_count": 3,
+          "formula_ratio": 1.0,
+          "sample_values": [],
+          "patterns": [
+            {
+              "formula": "=C#/B#",
+              "count": 3,
+              "example_cell": "D2",
+              "example_formula": "=C2/B2",
+              "sample_value": "847.5",
+              "dependencies": [
+                {
+                  "sheet": "汇总",
+                  "column": "C"
+                },
+                {
+                  "sheet": "汇总",
+                  "column": "B"
+                }
+              ],
+              "dynamic": false,
+              "external": [],
+              "unresolved": []
+            }
+          ],
+          "dependencies": [
+            {
+              "sheet": "汇总",
+              "column": "B",
+              "count": 3
+            },
+            {
+              "sheet": "汇总",
+              "column": "C",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "letter": "E",
+          "name": "动态引用",
+          "role": "formula",
+          "non_empty": 3,
+          "formula_count": 3,
+          "formula_ratio": 1.0,
+          "sample_values": [],
+          "patterns": [
+            {
+              "formula": "=INDIRECT(\"订单!C2\")",
+              "count": 1,
+              "example_cell": "E2",
+              "example_formula": "=INDIRECT(\"订单!C2\")",
+              "sample_value": "1000",
+              "dependencies": [],
+              "dynamic": true,
+              "external": [],
+              "unresolved": []
+            },
+            {
+              "formula": "=INDIRECT(\"订单!C3\")",
+              "count": 1,
+              "example_cell": "E3",
+              "example_formula": "=INDIRECT(\"订单!C3\")",
+              "sample_value": "2000",
+              "dependencies": [],
+              "dynamic": true,
+              "external": [],
+              "unresolved": []
+            },
+            {
+              "formula": "=INDIRECT(\"订单!C4\")",
+              "count": 1,
+              "example_cell": "E4",
+              "example_formula": "=INDIRECT(\"订单!C4\")",
+              "sample_value": "500",
+              "dependencies": [],
+              "dynamic": true,
+              "external": [],
+              "unresolved": []
+            }
+          ],
+          "dependencies": []
+        }
+      ],
+      "edges": [
+        {
+          "from_sheet": "汇总",
+          "from_col": "B",
+          "from_name": "订单数",
+          "to_sheet": "汇总",
+          "to_col": "A",
+          "count": 3
+        },
+        {
+          "from_sheet": "汇总",
+          "from_col": "B",
+          "from_name": "订单数",
+          "to_sheet": "订单",
+          "to_col": "B",
+          "count": 3
+        },
+        {
+          "from_sheet": "汇总",
+          "from_col": "C",
+          "from_name": "总金额",
+          "to_sheet": "汇总",
+          "to_col": "A",
+          "count": 3
+        },
+        {
+          "from_sheet": "汇总",
+          "from_col": "C",
+          "from_name": "总金额",
+          "to_sheet": "订单",
+          "to_col": "B",
+          "count": 3
+        },
+        {
+          "from_sheet": "汇总",
+          "from_col": "C",
+          "from_name": "总金额",
+          "to_sheet": "订单",
+          "to_col": "F",
+          "count": 3
+        },
+        {
+          "from_sheet": "汇总",
+          "from_col": "D",
+          "from_name": "平均金额",
+          "to_sheet": "汇总",
+          "to_col": "B",
+          "count": 3
+        },
+        {
+          "from_sheet": "汇总",
+          "from_col": "D",
+          "from_name": "平均金额",
+          "to_sheet": "汇总",
+          "to_col": "C",
+          "count": 3
+        }
+      ],
+      "cross_sheet_edges": [
+        {
+          "from_sheet": "汇总",
+          "from_col": "B",
+          "from_name": "订单数",
+          "to_sheet": "订单",
+          "to_col": "B",
+          "count": 3
+        },
+        {
+          "from_sheet": "汇总",
+          "from_col": "C",
+          "from_name": "总金额",
+          "to_sheet": "订单",
+          "to_col": "B",
+          "count": 3
+        },
+        {
+          "from_sheet": "汇总",
+          "from_col": "C",
+          "from_name": "总金额",
+          "to_sheet": "订单",
+          "to_col": "F",
+          "count": 3
+        }
+      ],
+      "external_edges": [],
+      "external_refs": [],
+      "warnings": [
+        "E 列含 INDIRECT/OFFSET，动态引用无法静态追踪"
+      ]
+    },
+    {
+      "sheet_id": "e24b5d",
+      "title": "订单",
+      "header_row": 1,
+      "row_count": 6,
+      "column_count": 7,
+      "columns": [
+        {
+          "letter": "A",
+          "name": "订单号",
+          "role": "source",
+          "non_empty": 5,
+          "formula_count": 0,
+          "formula_ratio": 0.0,
+          "sample_values": [
+            "A001",
+            "A002",
+            "A003"
+          ],
+          "patterns": [],
+          "dependencies": []
+        },
+        {
+          "letter": "B",
+          "name": "客户",
+          "role": "source",
+          "non_empty": 5,
+          "formula_count": 0,
+          "formula_ratio": 0.0,
+          "sample_values": [
+            "甲公司",
+            "乙公司",
+            "甲公司"
+          ],
+          "patterns": [],
+          "dependencies": []
+        },
+        {
+          "letter": "C",
+          "name": "金额",
+          "role": "source",
+          "non_empty": 5,
+          "formula_count": 0,
+          "formula_ratio": 0.0,
+          "sample_values": [
+            "1000",
+            "2000",
+            "500"
+          ],
+          "patterns": [],
+          "dependencies": []
+        },
+        {
+          "letter": "D",
+          "name": "税率",
+          "role": "source",
+          "non_empty": 5,
+          "formula_count": 0,
+          "formula_ratio": 0.0,
+          "sample_values": [
+            "0.13",
+            "0.13",
+            "0.13"
+          ],
+          "patterns": [],
+          "dependencies": []
+        },
+        {
+          "letter": "E",
+          "name": "税额",
+          "role": "formula",
+          "non_empty": 5,
+          "formula_count": 5,
+          "formula_ratio": 1.0,
+          "sample_values": [],
+          "patterns": [
+            {
+              "formula": "=C#*D#",
+              "count": 5,
+              "example_cell": "E2",
+              "example_formula": "=C2*D2",
+              "sample_value": "130",
+              "dependencies": [
+                {
+                  "sheet": "订单",
+                  "column": "C"
+                },
+                {
+                  "sheet": "订单",
+                  "column": "D"
+                }
+              ],
+              "dynamic": false,
+              "external": [],
+              "unresolved": []
+            }
+          ],
+          "dependencies": [
+            {
+              "sheet": "订单",
+              "column": "C",
+              "count": 5
+            },
+            {
+              "sheet": "订单",
+              "column": "D",
+              "count": 5
+            }
+          ]
+        },
+        {
+          "letter": "F",
+          "name": "含税金额",
+          "role": "formula",
+          "non_empty": 5,
+          "formula_count": 5,
+          "formula_ratio": 1.0,
+          "sample_values": [],
+          "patterns": [
+            {
+              "formula": "=C#+E#",
+              "count": 5,
+              "example_cell": "F2",
+              "example_formula": "=C2+E2",
+              "sample_value": "1130",
+              "dependencies": [
+                {
+                  "sheet": "订单",
+                  "column": "C"
+                },
+                {
+                  "sheet": "订单",
+                  "column": "E"
+                }
+              ],
+              "dynamic": false,
+              "external": [],
+              "unresolved": []
+            }
+          ],
+          "dependencies": [
+            {
+              "sheet": "订单",
+              "column": "C",
+              "count": 5
+            },
+            {
+              "sheet": "订单",
+              "column": "E",
+              "count": 5
+            }
+          ]
+        },
+        {
+          "letter": "G",
+          "name": "备注",
+          "role": "mixed",
+          "non_empty": 4,
+          "formula_count": 1,
+          "formula_ratio": 0.25,
+          "sample_values": [
+            "首单",
+            "加急",
+            "新客户"
+          ],
+          "patterns": [
+            {
+              "formula": "=IF(C#>800,\"大单\",\"小单\")",
+              "count": 1,
+              "example_cell": "G4",
+              "example_formula": "=IF(C4>800,\"大单\",\"小单\")",
+              "sample_value": "小单",
+              "dependencies": [
+                {
+                  "sheet": "订单",
+                  "column": "C"
+                }
+              ],
+              "dynamic": false,
+              "external": [],
+              "unresolved": []
+            }
+          ],
+          "dependencies": [
+            {
+              "sheet": "订单",
+              "column": "C",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_sheet": "订单",
+          "from_col": "E",
+          "from_name": "税额",
+          "to_sheet": "订单",
+          "to_col": "C",
+          "count": 5
+        },
+        {
+          "from_sheet": "订单",
+          "from_col": "E",
+          "from_name": "税额",
+          "to_sheet": "订单",
+          "to_col": "D",
+          "count": 5
+        },
+        {
+          "from_sheet": "订单",
+          "from_col": "F",
+          "from_name": "含税金额",
+          "to_sheet": "订单",
+          "to_col": "C",
+          "count": 5
+        },
+        {
+          "from_sheet": "订单",
+          "from_col": "F",
+          "from_name": "含税金额",
+          "to_sheet": "订单",
+          "to_col": "E",
+          "count": 5
+        },
+        {
+          "from_sheet": "订单",
+          "from_col": "G",
+          "from_name": "备注",
+          "to_sheet": "订单",
+          "to_col": "C",
+          "count": 1
+        }
+      ],
+      "cross_sheet_edges": [],
+      "external_edges": [],
+      "external_refs": [],
+      "warnings": []
+    }
+  ],
+  "global": {
+    "role_counts": {
+      "source": 5,
+      "formula": 6,
+      "mixed": 1,
+      "empty": 0
+    },
+    "sheet_edges": [
+      {
+        "from_sheet": "订单",
+        "to_sheet": "订单",
+        "count": 21
+      },
+      {
+        "from_sheet": "汇总",
+        "to_sheet": "汇总",
+        "count": 12
+      },
+      {
+        "from_sheet": "订单",
+        "to_sheet": "汇总",
+        "count": 9
+      }
+    ],
+    "external_refs": [],
+    "cycles": [],
+    "warnings": [
+      "E 列含 INDIRECT/OFFSET，动态引用无法静态追踪"
+    ]
+  },
+  "assumptions": {
+    "header_row": "默认取第一行“有多个文本单元格”的行；可用 --header-row 覆盖",
+    "formula_column": "公式单元格占非空单元格 >= 80% 视为公式列",
+    "source_column": "非公式、人工录入的列",
+    "primary_key": "MVP 不做主键判定",
+    "granularity": "列级；同一列不同公式按模式聚合",
+    "importrange": "只标外部引用，不递归读取源文件",
+    "dynamic_refs": "INDIRECT/OFFSET 等动态引用无法静态追踪"
+  }
 }

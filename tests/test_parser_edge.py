@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / ".claude" / "skills" / "feishu-lineage" / "scripts"
-sys.path.insert(0, str(SCRIPTS))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-import analyze_lineage  # noqa: E402
+from feishu_lineage import analyze as analyze_lineage  # noqa: E402
 
 DATA = json.loads(
     (ROOT / "tests" / "fixtures" / "parser_edge_fetched.json").read_text(

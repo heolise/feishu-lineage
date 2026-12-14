@@ -19,3 +19,6 @@ feishu-login-qr.png
 work/*
 !work/analysis.json
 !work/explanations.json
+.pytest_cache/
+.DS_Store
+Thumbs.db
