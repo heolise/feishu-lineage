@@ -25,9 +25,8 @@ npm run build
 
 ### 本地开发模式
 
-- `feishu-lineage ui --no-open --port 8000`：FastAPI 服务，同时挂载随包静态 UI（`feishu_lineage/web`）；开发时仅使用其 API。
-- `cd web && npm run dev`：Vite 开发服务器（http://127.0.0.1:5173），热更新 `web/src`，`/api` 代理到 8000。
-- 开发时应打开 5173；8000 页面只在测试打包产物时使用。
+- 正式运行只需 `feishu-lineage ui`（默认 8000）：同一个进程、同一个端口同时提供 API 与随包静态 UI，不需要 Vite/5173。
+- 只有本地开发改前端源码时才额外运行：`feishu-lineage ui --no-open --port 8000`（仅当 API）+ `cd web && npm run dev`（Vite 5173，热更新，`/api` 代理到 8000）；浏览器打开 5173。
 
 CI 配置见 [.github/workflows/ci.yml](../.github/workflows/ci.yml)，与上述命令一致，并额外构建 wheel 检查随包 UI 资源。
 

@@ -42,10 +42,12 @@ feishu-lineage sheets --url "https://xxx.feishu.cn/sheets/TOKEN"
 # 3. 分析表格（写入 ~/.feishu-lineage/analysis.json）
 feishu-lineage analyze --url "https://xxx.feishu.cn/sheets/TOKEN"
 
-# 4. 启动随包 Web UI
+# 4. 启动 Web UI（单进程、单端口，同时提供页面与 /api）
 feishu-lineage ui
 # http://127.0.0.1:8000
 ```
+
+正式运行只需要这一个命令、一个端口（默认 8000），不需要 Node、Vite 或 5173：打包后的前端已随 wheel 分发，由同一个 FastAPI 进程提供静态页面和 `/api`。
 
 MCP 客户端配置（通用，不是 Claude Code 专属）：
 
@@ -129,11 +131,11 @@ python -m pytest -q
 cd web && npm ci && npm run build && npm run test:unit
 ```
 
-开发模式说明：
+本地开发模式（仅开发时需要 5173，不参与正式运行）：
 
-- `feishu-lineage ui --no-open --port 8000` 启动 FastAPI；它同时挂载随包静态 UI（`feishu_lineage/web`），但**开发时只把它当 API 服务用**，不需要打开 8000 的页面。
+- `feishu-lineage ui --no-open --port 8000` 启动 FastAPI；它同时挂载随包静态 UI（`feishu_lineage/web`），开发时只把它当 API 服务用。
 - 另开终端执行 `cd web && npm run dev`，访问 **http://127.0.0.1:5173**：Vite 直接服务 `web/src` 源码（热更新），并把 `/api` 代理到 8000。
-- 因此 8000 的页面是打包后的生产 UI，5173 才是开发用前端；两者不是两个独立产品。
+- 正式运行时不需要启动 Vite，也不需要 5173；只运行 `feishu-lineage ui`，浏览器开 8000 即可。
 
 ## 许可证
 
