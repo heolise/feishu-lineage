@@ -17,13 +17,13 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
-import os
 import re
-import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+from . import lookup, proc
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -36,11 +36,7 @@ def log(msg: str) -> None:
 
 
 def _cli_prefix() -> list[str]:
-    """Resolve the lark-cli executable; on Windows the PATH entry is a .cmd shim."""
-    exe = shutil.which("lark-cli") or "lark-cli"
-    if os.name == "nt" and exe.lower().endswith((".cmd", ".bat")):
-        return [os.environ.get("ComSpec", "cmd.exe"), "/c", exe]
-    return [exe]
+    return proc.lark_cli_prefix()
 
 
 def run_cli(args: list[str], timeout: int = 180) -> dict:
@@ -91,11 +87,7 @@ def get_path(obj, path: list[str], default=None):
 
 def col_letter(n: int) -> str:
     """1-based column number -> A1 letter."""
-    s = ""
-    while n > 0:
-        n, r = divmod(n - 1, 26)
-        s = chr(65 + r) + s
-    return s
+    return lookup.index_to_column(n)
 
 
 def cell_text(cell) -> str:
@@ -278,36 +270,36 @@ def read_sheet(
     return combine_grids(fgrid, vgrid), meta
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="读取飞书表格的值和公式，输出 fetched.json")
-    ap.add_argument("--url", help="飞书表格 URL")
-    ap.add_argument("--spreadsheet-token", help="表格 token（与 --url 二选一）")
-    ap.add_argument("--sheets", help="逗号分隔的 sheet 名称或 ID；默认全部")
-    ap.add_argument("--out", default="work/fetched.json", help="输出 JSON 路径")
-    ap.add_argument("--identity", default="user", choices=["user", "bot"])
-    ap.add_argument("--max-rows", type=int, default=5000, help="每张 sheet 最多读取行数")
-    ap.add_argument("--max-cols", type=int, default=200, help="每张 sheet 最多读取列数")
-    ap.add_argument("--sleep", type=float, default=0.3, help="每次 API 调用之间的等待秒数")
-    args = ap.parse_args()
+def fetch_workbook(
+    *,
+    url: str | None = None,
+    spreadsheet_token: str | None = None,
+    sheets: str | None = None,
+    out: str | Path = "work/fetched.json",
+    identity: str = "user",
+    max_rows: int = 5000,
+    max_cols: int = 200,
+    sleep: float = 0.3,
+) -> dict:
+    """Read the requested sheets and write fetched.json; return the payload."""
+    if not url and not spreadsheet_token:
+        raise ValueError("必须提供 url 或 spreadsheet_token")
 
-    if not args.url and not args.spreadsheet_token:
-        ap.error("必须提供 --url 或 --spreadsheet-token")
+    token = spreadsheet_token or token_from_url(url or "")
 
-    token = args.spreadsheet_token or token_from_url(args.url or "")
-
-    if args.url:
-        info = run_cli(["sheets", "+info", "--url", args.url, "--as", args.identity])
+    if url:
+        info = run_cli(["sheets", "+info", "--url", url, "--as", identity])
     else:
         info = run_cli(
-            ["sheets", "+info", "--spreadsheet-token", token, "--as", args.identity]
+            ["sheets", "+info", "--spreadsheet-token", token, "--as", identity]
         )
 
-    title, sheets = parse_info(info)
-    log(f"表格「{title}」，共 {len(sheets)} 张 sheet")
+    title, parsed_sheets = parse_info(info)
+    log(f"表格「{title}」，共 {len(parsed_sheets)} 张 sheet")
 
     wanted = None
-    if args.sheets:
-        wanted = {s.strip().lower() for s in args.sheets.split(",") if s.strip()}
+    if sheets:
+        wanted = {s.strip().lower() for s in sheets.split(",") if s.strip()}
 
     def match(s: dict) -> bool:
         if not wanted:
@@ -316,7 +308,7 @@ def main() -> int:
         id_l = (s.get("sheet_id") or "").lower()
         return title_l in wanted or (id_l and id_l in wanted)
 
-    selected = [s for s in sheets if match(s)]
+    selected = [s for s in parsed_sheets if match(s)]
     if wanted:
         found_titles = {(s.get("title") or "").lower() for s in selected}
         found_ids = {(s.get("sheet_id") or "").lower() for s in selected}
@@ -333,15 +325,12 @@ def main() -> int:
             continue
         try:
             grid, meta = read_sheet(
-                token, s, args.max_rows, args.max_cols, args.identity, args.sleep
+                token, s, max_rows, max_cols, identity, sleep
             )
             grid, used = trim_grid(grid)
             if not grid:
                 warnings.append(f"{s['title']}: 没有数据")
-            if (
-                s.get("row_count")
-                and int(s["row_count"]) > meta["requested_rows"]
-            ):
+            if s.get("row_count") and int(s["row_count"]) > meta["requested_rows"]:
                 warnings.append(
                     f"{s['title']}: 原有 {s['row_count']} 行，只读取了前 {meta['requested_rows']} 行"
                 )
@@ -372,20 +361,50 @@ def main() -> int:
             warnings.append(msg)
             log(f"错误：{msg}")
 
-    out = {
+    payload = {
         "fetched_at": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "source_url": args.url,
+        "source_url": url,
         "spreadsheet_token": token,
         "spreadsheet_title": title,
-        "identity": args.identity,
+        "identity": identity,
         "sheets": result_sheets,
         "warnings": warnings,
     }
 
-    out_path = Path(args.out)
+    out_path = Path(out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    out_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     log(f"已写入 {out_path}（{len(result_sheets)} 张 sheet）")
+    return payload
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="读取飞书表格的值和公式，输出 fetched.json")
+    ap.add_argument("--url", help="飞书表格 URL")
+    ap.add_argument("--spreadsheet-token", help="表格 token（与 --url 二选一）")
+    ap.add_argument("--sheets", help="逗号分隔的 sheet 名称或 ID；默认全部")
+    ap.add_argument("--out", default="work/fetched.json", help="输出 JSON 路径")
+    ap.add_argument("--identity", default="user", choices=["user", "bot"])
+    ap.add_argument("--max-rows", type=int, default=5000, help="每张 sheet 最多读取行数")
+    ap.add_argument("--max-cols", type=int, default=200, help="每张 sheet 最多读取列数")
+    ap.add_argument("--sleep", type=float, default=0.3, help="每次 API 调用之间的等待秒数")
+    args = ap.parse_args()
+
+    if not args.url and not args.spreadsheet_token:
+        ap.error("必须提供 --url 或 --spreadsheet-token")
+
+    fetch_workbook(
+        url=args.url,
+        spreadsheet_token=args.spreadsheet_token,
+        sheets=args.sheets,
+        out=args.out,
+        identity=args.identity,
+        max_rows=args.max_rows,
+        max_cols=args.max_cols,
+        sleep=args.sleep,
+    )
     return 0
 
 

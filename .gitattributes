@@ -5,4 +5,3 @@
 *.ico binary
 *.xlsx binary
 *.whl binary
-.claude/skills/feishu-lineage/templates/vendor/mermaid.min.js linguist-vendored

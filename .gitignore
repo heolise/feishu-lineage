@@ -15,10 +15,7 @@ __pycache__/
 feishu-login-qr.png
 
 # runtime output from the lineage pipeline and web app
-# keep the current demo dataset, ignore the rest
-work/*
-!work/analysis.json
-!work/explanations.json
+work/
 .pytest_cache/
 .DS_Store
 Thumbs.db

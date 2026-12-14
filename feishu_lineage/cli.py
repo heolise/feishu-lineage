@@ -10,7 +10,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import __version__, bridge, paths, pipeline
+from . import __version__, bridge, lookup, paths, pipeline, proc
 from .context import build_context
 from .validate import validate_formula
 
@@ -74,14 +74,7 @@ def cmd_mcp(args: argparse.Namespace) -> int:
 
 def cmd_context(args: argparse.Namespace) -> int:
     data = pipeline.load_analysis()
-    sheet = next(
-        (
-            item
-            for item in data.get("sheets") or []
-            if item.get("title") == args.sheet
-        ),
-        None,
-    )
+    sheet = lookup.find_sheet(data, args.sheet)
     row = args.row or (int((sheet or {}).get("header_row") or 1) + 1)
     context = build_context(
         data,
@@ -133,8 +126,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
 def cmd_doctor(args: argparse.Namespace) -> int:
     try:
         completed = subprocess.run(
-            "lark-cli auth status",
-            shell=True,
+            [*proc.lark_cli_prefix(), "auth", "status"],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,

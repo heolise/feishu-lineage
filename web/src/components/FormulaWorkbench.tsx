@@ -22,6 +22,7 @@ import type {
 } from '../types'
 import { ROLE_COLOR, ROLE_LABEL } from '../theme'
 import { serializeNode, tokenFor } from '../intent'
+import { orderSheets } from '../lineage'
 import WritePanel from './WritePanel'
 import SheetPreview from './SheetPreview'
 
@@ -166,12 +167,7 @@ const FormulaWorkbench = forwardRef<
   ref,
 ) {
   const sheets = useMemo(
-    () =>
-      [...analysis.sheets].sort(
-        (a, b) =>
-          (a.cross_sheet_edges || []).length -
-          (b.cross_sheet_edges || []).length,
-      ),
+    () => orderSheets(analysis.sheets),
     [analysis],
   )
 

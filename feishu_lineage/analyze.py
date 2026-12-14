@@ -588,26 +588,13 @@ def analyze_sheet(
     }
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="分析飞书表格列级数据血缘")
-    ap.add_argument("--input", default="work/fetched.json")
-    ap.add_argument("--out", default="work/analysis.json")
-    ap.add_argument("--header-row", type=int, default=None, help="强制表头行号（1-based）")
-    ap.add_argument(
-        "--min-formula-ratio",
-        type=float,
-        default=0.8,
-        help="公式列阈值：公式单元格占非空单元格的比例",
-    )
-    ap.add_argument(
-        "--max-range-cols",
-        type=int,
-        default=50,
-        help="引用范围超过多少列时不展开，标为无法解析",
-    )
-    args = ap.parse_args()
-
-    fetched = json.loads(Path(args.input).read_text(encoding="utf-8"))
+def analyze_fetched(
+    fetched: dict,
+    header_row: int | None = None,
+    min_formula_ratio: float = 0.8,
+    max_range_cols: int = 50,
+) -> dict:
+    """Build the analysis payload from a fetched.json object."""
     sheets = fetched.get("sheets") or []
     all_titles = [s.get("title") or "未命名" for s in sheets]
 
@@ -615,9 +602,9 @@ def main() -> int:
         analyze_sheet(
             s,
             all_titles,
-            args.header_row,
-            args.min_formula_ratio,
-            args.max_range_cols,
+            header_row,
+            min_formula_ratio,
+            max_range_cols,
         )
         for s in sheets
     ]
@@ -648,7 +635,7 @@ def main() -> int:
         all_warnings.append("检测到循环引用：" + " → ".join(cyc))
     all_warnings = list(dict.fromkeys(all_warnings))
 
-    out = {
+    return {
         "spreadsheet": {
             "title": fetched.get("spreadsheet_title"),
             "url": fetched.get("source_url"),
@@ -666,18 +653,47 @@ def main() -> int:
         },
         "assumptions": {
             "header_row": "默认取第一行“有多个文本单元格”的行；可用 --header-row 覆盖",
-            "formula_column": f"公式单元格占非空单元格 >= {args.min_formula_ratio:.0%} 视为公式列",
+            "formula_column": f"公式单元格占非空单元格 >= {min_formula_ratio:.0%} 视为公式列",
             "source_column": "非公式、人工录入的列",
-            "primary_key": "MVP 不做主键判定",
+            "primary_key": "当前版本不做主键判定",
             "granularity": "列级；同一列不同公式按模式聚合",
             "importrange": "只标外部引用，不递归读取源文件",
             "dynamic_refs": "INDIRECT/OFFSET 等动态引用无法静态追踪",
         },
     }
 
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="分析飞书表格列级数据血缘")
+    ap.add_argument("--input", default="work/fetched.json")
+    ap.add_argument("--out", default="work/analysis.json")
+    ap.add_argument("--header-row", type=int, default=None, help="强制表头行号（1-based）")
+    ap.add_argument(
+        "--min-formula-ratio",
+        type=float,
+        default=0.8,
+        help="公式列阈值：公式单元格占非空单元格的比例",
+    )
+    ap.add_argument(
+        "--max-range-cols",
+        type=int,
+        default=50,
+        help="引用范围超过多少列时不展开，标为无法解析",
+    )
+    args = ap.parse_args()
+
+    fetched = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    out = analyze_fetched(
+        fetched,
+        header_row=args.header_row,
+        min_formula_ratio=args.min_formula_ratio,
+        max_range_cols=args.max_range_cols,
+    )
+
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    role_counts = out["global"]["role_counts"]
     print(f"[analyze] 已写入 {out_path}", file=sys.stderr)
     print(
         f"[analyze] 列角色统计：源数据 {role_counts.get('source', 0)}，"

@@ -14,7 +14,7 @@ import secrets
 import time
 from pathlib import Path
 
-from . import fetch, paths, preview
+from . import fetch, lookup, paths, preview
 from .validate import TARGET_COLUMN_RE, validate_formula
 
 MAX_WRITE_ROWS = 5000
@@ -33,18 +33,15 @@ def _now_iso() -> str:
 
 
 def _sheet(analysis: dict, title: str) -> dict:
-    for sheet in analysis.get("sheets") or []:
-        if sheet.get("title") == title:
-            return sheet
-    raise WriteError(f"找不到 sheet：{title}")
+    sheet = lookup.find_sheet(analysis, title)
+    if sheet is None:
+        raise WriteError(f"找不到 sheet：{title}")
+    return sheet
 
 
 def _role(sheet: dict, column: str) -> str:
-    wanted = column.upper()
-    for col in sheet.get("columns") or []:
-        if str(col.get("letter") or "").upper() == wanted:
-            return col.get("role") or "empty"
-    return "new"
+    col = lookup.find_column(sheet, column)
+    return (col.get("role") if col else None) or ("empty" if col else "new")
 
 
 def _read_range(analysis: dict, sheet: dict, rng: str) -> list[dict]:
@@ -121,7 +118,7 @@ def check_target(analysis: dict, target: dict) -> dict:
     if role == "formula":
         result.update(
             can_write=False,
-            error="MVP 只允许写入新列/空列，已有公式列暂不支持",
+            error="当前版本只允许写入新列/空列，已有公式列暂不支持",
         )
     elif role in {"source", "mixed"}:
         result.update(

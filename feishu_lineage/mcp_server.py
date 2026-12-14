@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from mcp.server.fastmcp import FastMCP
 
-from . import bridge, paths, pipeline
+from . import bridge, lookup, paths, pipeline
 from .context import build_context
 from .validate import validate_formula as validate_formula_impl
 
@@ -74,10 +74,7 @@ def get_column_context(sheet: str, column: str, intent: str = "") -> dict:
     Use this when the user wants a formula but is not driving the web UI.
     """
     data = pipeline.load_analysis()
-    target_sheet = next(
-        (item for item in data.get("sheets") or [] if item.get("title") == sheet),
-        None,
-    )
+    target_sheet = lookup.find_sheet(data, sheet)
     row = int((target_sheet or {}).get("header_row") or 1) + 1
     return build_context(
         data,

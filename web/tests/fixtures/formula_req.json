@@ -1,8 +1,0 @@
-{
-  "target": {"sheet": "汇总", "column": "C", "name": "总金额", "row": 2},
-  "fields": [
-    {"sheet": "订单", "column": "B", "name": "客户"},
-    {"sheet": "订单", "column": "F", "name": "含税金额"}
-  ],
-  "intent": "按当前行的客户，汇总订单表里这个客户的含税金额"
-}

@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import type { Analysis, Column, Sheet } from '../types'
 import { ROLE_COLOR, ROLE_LABEL, sheetColor } from '../theme'
+import { hasCross, orderSheets } from '../lineage'
 
 function RecipeRow({
   sheetTitle,
@@ -180,11 +181,7 @@ export default function RecipeLineage({
   selected: Set<string>
   activeTargetKeys: Set<string>
 }) {
-  const orderedSheets = [...analysis.sheets].sort(
-    (a, b) =>
-      (a.cross_sheet_edges || []).length -
-      (b.cross_sheet_edges || []).length,
-  )
+  const orderedSheets = orderSheets(analysis.sheets)
 
   const lookup = new Map<string, Column>()
   for (const sheet of orderedSheets) {
@@ -192,14 +189,6 @@ export default function RecipeLineage({
       lookup.set(`${sheet.title}!${col.letter}`, col)
     }
   }
-
-  const hasCross = (from: string, to: string) =>
-    (analysis.global.sheet_edges || []).some(
-      (e) =>
-        e.from_sheet === from &&
-        e.to_sheet === to &&
-        e.from_sheet !== e.to_sheet,
-    )
 
   return (
     <div className="recipe-view">
@@ -217,7 +206,7 @@ export default function RecipeLineage({
               </span>
             </span>
             {index < orderedSheets.length - 1 ? (
-              hasCross(sheet.title, orderedSheets[index + 1].title) ? (
+              hasCross(analysis, sheet.title, orderedSheets[index + 1].title) ? (
                 <span className="recipe-sheet-arrow">跨 sheet</span>
               ) : (
                 <span className="recipe-sheet-sep">·</span>

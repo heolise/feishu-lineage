@@ -70,14 +70,41 @@ class PluginFixture(unittest.TestCase):
                 run.call_args.kwargs.get("stdin"), subprocess.DEVNULL
             )
 
+    def test_pipeline_analyze_url_runs_in_process(self):
+        fetched = {
+            "spreadsheet_title": "测试",
+            "source_url": "https://example.feishu.cn/sheets/DEMO_TOKEN",
+            "spreadsheet_token": "DEMO_TOKEN",
+            "fetched_at": "2026-12-14T00:00:00+08:00",
+            "warnings": [],
+            "sheets": [
+                {
+                    "sheet_id": "s1",
+                    "title": "S",
+                    "used_rows": 2,
+                    "rows": [
+                        [
+                            {"v": "名称", "f": ""},
+                            {"v": "值", "f": ""},
+                        ],
+                        [
+                            {"v": "a", "f": ""},
+                            {"v": "1", "f": ""},
+                        ],
+                    ],
+                }
+            ],
+        }
         with patch(
-            "feishu_lineage.pipeline.subprocess.run",
-            return_value=MagicMock(returncode=0, stdout="", stderr=""),
-        ) as run:
-            pipeline._run_module("fetch", [])
-            self.assertIs(
-                run.call_args.kwargs.get("stdin"), subprocess.DEVNULL
+            "feishu_lineage.fetch.fetch_workbook", return_value=fetched
+        ) as fetch_mock:
+            data = pipeline.analyze_url(
+                "https://example.feishu.cn/sheets/DEMO_TOKEN"
             )
+        fetch_mock.assert_called_once()
+        self.assertEqual(data["spreadsheet"]["token"], "DEMO_TOKEN")
+        self.assertEqual(data["sheets"][0]["title"], "S")
+        self.assertEqual(data["sheets"][0]["columns"][0]["name"], "名称")
 
     def test_paths_and_analysis(self):
         self.assertEqual(paths.analysis_path(), self.analysis)

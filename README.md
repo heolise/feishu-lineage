@@ -94,12 +94,13 @@ feishu_lineage/                 # 插件包
   context.py                    # 交给 agent 的 schema/prompt
   bridge.py                     # UI ↔ agent 请求队列
   validate.py                   # 公式/请求校验
+  write.py                      # 安全写回：计划/token/备份/撤销
   fetch.py / analyze.py         # 飞书取数 + 血缘分析
+  proc.py / lookup.py           # 子进程适配 / 公共查找工具
   web/                          # 构建后的前端（随 wheel 分发）
-web/                            # 前端源码（开发用）
-tests/                          # Python 回归
-scripts/dev/                    # seed / prototypes
-docs/                           # 架构、插件、API、测试、清理、决策
+web/                            # 前端源码（React + Vite）
+tests/                          # Python 回归测试
+docs/                           # 插件、架构、API、测试文档
 dist/                           # wheel 构建产物（gitignore）
 ```
 
@@ -109,9 +110,6 @@ dist/                           # wheel 构建产物（gitignore）
 - [架构说明](docs/architecture.md)
 - [飞书 API 笔记](docs/feishu-api-notes.md)
 - [测试手册](docs/testing.md)
-- [仓库清理方案](docs/cleanup-plan.md)
-- [AI 翻车模式分析](docs/reviews/ai-failure-patterns.md)
-- [代码审查 Agent 任务书](docs/reviews/code-review-task.md)
 
 ## 限制
 
@@ -123,9 +121,15 @@ dist/                           # wheel 构建产物（gitignore）
 - 列级血缘，静态配方视图；`INDIRECT/OFFSET` 无法静态追踪；`IMPORTRANGE` 不递归。
 - 本地工具，无登录/多租户；本地 API 没有鉴权，不要暴露公网。
 
-## 开发脚本
+## 开发
 
-`start_web.py` 保留为开发启动脚本（Vite/插件 UI）；正式入口统一用 `feishu-lineage ui` / `feishu-lineage mcp`。
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+cd web && npm ci && npm run build && npm run test:unit
+```
+
+开发时前端可运行 `cd web && npm run dev`（Vite 5173），后端用 `feishu-lineage ui --port 8000`（Vite 已代理 `/api`）。
 
 ## 许可证
 

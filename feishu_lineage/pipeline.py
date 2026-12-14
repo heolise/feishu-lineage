@@ -1,33 +1,10 @@
-"""Run the Feishu fetch/analyze scripts inside the installed package."""
+"""Run the Feishu fetch/analyze pipeline inside the installed package."""
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 
-from . import paths
-
-ROOT = Path(__file__).resolve().parent.parent
-
-
-def _run_module(module: str, args: list[str], timeout: int = 900) -> None:
-    cmd = [sys.executable, "-m", f"feishu_lineage.{module}", *args]
-    proc = subprocess.run(
-        cmd,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        cwd=str(ROOT),
-    )
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip()
-        raise RuntimeError(
-            f"{module} 失败（退出码 {proc.returncode}）：{detail[-2000:]}"
-        )
+from . import analyze, fetch, paths
 
 
 def analyze_url(
@@ -38,21 +15,21 @@ def analyze_url(
 ) -> dict:
     """Fetch a Feishu spreadsheet and write the lineage analysis."""
     base = paths.home()
-    fetched = base / "fetched.json"
+    fetched_path = base / "fetched.json"
     out = Path(analysis_out).expanduser() if analysis_out else paths.analysis_path()
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    fetch_args = ["--url", url, "--out", str(fetched)]
-    if sheets:
-        fetch_args += ["--sheets", sheets]
-    _run_module("fetch", fetch_args, timeout=900)
-
-    analyze_args = ["--input", str(fetched), "--out", str(out)]
-    if header_row:
-        analyze_args += ["--header-row", str(header_row)]
-    _run_module("analyze", analyze_args, timeout=300)
-
-    return json.loads(out.read_text(encoding="utf-8"))
+    fetched = fetch.fetch_workbook(
+        url=url,
+        sheets=sheets,
+        out=fetched_path,
+    )
+    data = analyze.analyze_fetched(
+        fetched,
+        header_row=header_row,
+    )
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return data
 
 
 def load_analysis() -> dict:

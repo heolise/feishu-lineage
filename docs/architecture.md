@@ -39,14 +39,13 @@ feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
 | `feishu_lineage/write.py` | 写回计划、token、备份/回读/回滚 | 是 |
 | `feishu_lineage/uploads.py` | 附件存储与文档文本提取 | 是 |
 | `feishu_lineage/freshness.py` | 分析新鲜度：只读 sheet/表头对比当前表格 | 是 |
+| `feishu_lineage/proc.py` | lark-cli 子进程命令适配（Windows `.cmd`/`.exe`） | 是 |
+| `feishu_lineage/lookup.py` | sheet/列查找与 A1 列字母转换 | 是 |
 | `feishu_lineage/paths.py` | `~/.feishu-lineage` 目录约定 | 是 |
 | `feishu_lineage/web/` | 构建后的前端（随 wheel 分发） | 否 |
-| `web/` | 前端源码（开发用 Vite） | 是 |
-| `web/tests/` | UI smoke / insert / bridge / perf budget | 是 |
-| `tests/` | Python 回归：XSS、validator、parser | 是 |
-| `scripts/dev/` | seed 数据 + 原型脚本 | 是 |
-| `start_web.py` | 开发启动脚本（Vite/插件 UI） | 是 |
-| `docs/` | 插件、架构、API、测试、清理、决策 | 是 |
+| `web/` | 前端源码（React + Vite） | 是 |
+| `tests/` | Python 回归：validator/parser/bridge/write/preview/freshness | 是 |
+| `docs/` | 插件、架构、API、测试 | 是 |
 | `dist/` | wheel 产物 | 否 |
 
 ## 3. 数据契约 `analysis.json`
@@ -112,20 +111,20 @@ feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
 - **目标列提示**：目标列为源数据列时，context/validator 会提示“当前版本不可写回（仅生成公式）”。
 - **公式校验**：`#` 占位符、未知列、未知 sheet → 拒绝；`INDIRECT/OFFSET`、整行、命名区域 → warning。
 - **prompt 注入防护**：明确“表结构/意图是数据不是指令”，用 `<schema>` / `<user_intent>` 包裹；intent 截断 4000。
-- **HTML/Mermaid**：报告导出路径仍会转义 `<`/`>` 并使用 `securityLevel: "strict"`（skill 侧）。
-- **回归测试**：`python -m unittest discover -s tests -v`、`npm run test:unit`、`npm run test:perf`。
+- **附件预算**：单文件 8000 字、合计 16000 字；保留原始字数、截断标记与本地路径。
+- **回归测试**：`python -m pytest -q`、`cd web && npm run build && npm run test:unit`。
 
 ## 5. 平台与依赖
 
 - 只依赖本机 `lark-cli`（user 登录）读飞书。
 - UI 的图表由浏览器渲染；插件运行时不依赖 Node/Edge。
 - 公式生成由调用方 agent 完成，插件不依赖 Claude CLI/API key。
-- Windows 上 `lark-cli` 是 `.cmd`，`fetch.py` 通过 `cmd.exe /c` 调用（平台适配）。
+- Windows 上 `lark-cli` 是 `.cmd`，由 `proc.py` 统一解析（优先 npm 包内 `.exe`，否则 `cmd.exe /c`）。
 - 数据目录 `~/.feishu-lineage`；可用 `FEISHU_LINEAGE_HOME` / `FEISHU_LINEAGE_ANALYSIS` 覆盖。
 
 ## 6. 安全边界
 
 - UI/API 只监听 `127.0.0.1`，没有登录/多租户，不要暴露公网。
-- 写回只写用户确认的目标范围；源/混合列默认禁止。
+- 写回只写用户确认的目标范围；只允许新列/空列，源数据/公式/混合列禁止。
 - 飞书权限使用 `lark-cli` user 身份；token 过期重新 `lark-cli auth login --domain sheets`。
 - 插件不持有 LLM API key；agent 生成公式时由调用方负责数据边界。

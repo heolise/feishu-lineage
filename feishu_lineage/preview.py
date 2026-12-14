@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import paths
+from . import lookup, paths
 
 TOTAL_WORDS = ("合计", "总计", "汇总", "小计", "total")
 PREVIEW_HEAD_ROWS = 12
@@ -47,14 +47,8 @@ def classify_sheet(analysis: dict, sheet_title: str) -> dict:
     fetched = _fetched()
     if not fetched:
         raise PreviewError("找不到 fetched.json，请重新分析")
-    source = next(
-        (s for s in fetched.get("sheets") or [] if s.get("title") == sheet_title),
-        None,
-    )
-    analyzed = next(
-        (s for s in analysis.get("sheets") or [] if s.get("title") == sheet_title),
-        None,
-    )
+    source = lookup.find_sheet(fetched, sheet_title)
+    analyzed = lookup.find_sheet(analysis, sheet_title)
     if not source or not analyzed:
         raise PreviewError("找不到该 sheet 的预览数据")
 
@@ -79,10 +73,7 @@ def classify_sheet(analysis: dict, sheet_title: str) -> dict:
         texts = []
         for col in columns:
             letter = col.get("letter")
-            col_index = 0
-            for ch in letter or "":
-                col_index = col_index * 26 + (ord(ch.upper()) - 64)
-            col_index -= 1
+            col_index = lookup.column_index(letter or "") - 1
             cell = (
                 row[col_index]
                 if row and 0 <= col_index < len(row)

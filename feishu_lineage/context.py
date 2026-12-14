@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from . import lookup
 from .validate import validate_request
 
 MAX_INTENT_CHARS = 4000
@@ -18,25 +19,21 @@ def _json(value) -> str:
 
 
 def _find_sheet(analysis: dict, title: str) -> dict:
-    for sheet in analysis.get("sheets") or []:
-        if sheet.get("title") == title:
-            return sheet
-    raise ValueError(f"找不到 sheet：{title}")
+    sheet = lookup.find_sheet(analysis, title)
+    if sheet is None:
+        raise ValueError(f"找不到 sheet：{title}")
+    return sheet
 
 
 def _find_column(sheet: dict, letter: str) -> dict:
-    for col in sheet.get("columns") or []:
-        if col.get("letter") == letter:
-            return col
-    raise ValueError(f"在 {sheet.get('title')} 里找不到列 {letter}")
+    col = lookup.find_column(sheet, letter)
+    if col is None:
+        raise ValueError(f"在 {sheet.get('title')} 里找不到列 {letter}")
+    return col
 
 
 def _target_column(sheet: dict, letter: str) -> dict | None:
-    wanted = str(letter or "").upper()
-    for col in sheet.get("columns") or []:
-        if str(col.get("letter") or "").upper() == wanted:
-            return col
-    return None
+    return lookup.find_column(sheet, letter)
 
 
 def _column_context(col: dict) -> dict:

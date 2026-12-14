@@ -1,5 +1,6 @@
 import type { Analysis, FieldRef, Role } from '../types'
 import { ROLE_COLOR, ROLE_LABEL, sheetColor } from '../theme'
+import { orderSheets } from '../lineage'
 
 export default function FieldPalette({
   analysis,
@@ -10,11 +11,7 @@ export default function FieldPalette({
   selected: Set<string>
   onPick: (field: FieldRef) => void
 }) {
-  const sheets = [...analysis.sheets].sort(
-    (a, b) =>
-      (a.cross_sheet_edges || []).length -
-      (b.cross_sheet_edges || []).length,
-  )
+  const sheets = orderSheets(analysis.sheets)
 
   return (
     <aside className="panel palette">

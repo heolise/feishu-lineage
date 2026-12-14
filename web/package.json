@@ -8,13 +8,6 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:smoke": "node tests/smoke.mjs",
-    "test:insert": "node tests/insert.mjs",
-    "test:formula": "node tests/formula.mjs",
-    "test:sheets": "node tests/sheets.mjs",
-    "test:target": "node tests/target.mjs",
-    "test:multi": "node tests/multi.mjs",
-    "test:perf": "node tests/perf-budget.mjs",
     "test:unit": "vitest run"
   },
   "dependencies": {

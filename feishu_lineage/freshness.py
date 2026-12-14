@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
-from . import fetch
+from . import fetch, lookup
 
 STALE_AFTER_SECONDS = 6 * 60 * 60
 MAX_CHECK_COLUMNS = 100
@@ -31,21 +31,11 @@ def _parse_time(value) -> _dt.datetime | None:
 
 
 def _letter_index(letter: str) -> int:
-    value = 0
-    for char in str(letter or "").upper():
-        if "A" <= char <= "Z":
-            value = value * 26 + (ord(char) - 64)
-    return value
+    return lookup.column_index(letter)
 
 
 def _index_letter(index: int) -> str:
-    value = max(1, int(index))
-    out = ""
-    while value > 0:
-        value -= 1
-        out = chr(65 + (value % 26)) + out
-        value //= 26
-    return out
+    return lookup.index_to_column(index)
 
 
 def _normalized(value) -> str:

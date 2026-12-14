@@ -1,241 +1,58 @@
 # 测试手册
 
-## 1. 前置
+## 1. 自动化测试
 
-- Python 3.12
-- Node 22（仅前端构建/测试）
-- `lark-cli` 已安装且 user 身份可读目标表格
-- `feishu-lineage` 已安装（`pip install -e .` 或 wheel）
-- FastAPI / uvicorn（随包依赖）
-- Edge 或 Chrome（UI 测试）
-- 一个 MCP agent（可选；自动化测试用 HTTP 模拟）
+自动化测试不依赖 `lark-cli`、飞书账号或浏览器（外部调用均被 mock）。
+
+### Python
 
 ```bash
-lark-cli auth status
-lark-cli auth login --domain sheets   # 如果 user 不是 ready
+python -m pip install -e ".[dev]"
+python -m pytest -q
 ```
 
-## 2. 启动
+覆盖：公式校验、请求队列、附件预算、批量共享上下文、写回安全/回滚、预览与新鲜度、解析器边界。
 
-```bash
-feishu-lineage ui              # 随包 Web UI，http://127.0.0.1:8000
-```
-
-测试/演示时可以用现有 analysis：
-
-```bash
-FEISHU_LINEAGE_HOME=work/plugin-home \
-FEISHU_LINEAGE_ANALYSIS=work/analysis.json \
-feishu-lineage ui --no-open
-```
-
-开发模式（Vite 5173 + 后端 8000）：
-
-```bash
-python start_web.py --dev
-```
-
-后端单独启动：
-
-```bash
-python -m uvicorn feishu_lineage.web_api:app --host 127.0.0.1 --port 8000
-```
-
-## 3. 造测试表
-
-脚本：`scripts/dev/seed_test_sheet.py`。需要目标表格的 token 和两个 sheet id：
-
-```bash
-python -I scripts/dev/seed_test_sheet.py \
-  --spreadsheet-token <TOKEN> \
-  --orders-sheet-id <ORDERS_SHEET_ID> \
-  --summary-sheet-id <SUMMARY_SHEET_ID>
-```
-
-它会在指定的飞书测试表里写入：
-
-- `订单`：6 行 × 7 列；含 `=C2*D2`、`=C2+E2`、`=IF(...)`
-- `汇总`：4 行 × 5 列；含 `COUNTIF`、`SUMIF`、`INDIRECT`
-
-注意：**写公式必须用 `{"type":"formula","text":"=..."}`**，否则会变成文本。详见 [feishu-api-notes.md](feishu-api-notes.md)。
-
-## 4. UI 冒烟测试
-
-测试脚本在 `web/tests/`，使用 `playwright-core` + 本机 Edge，直接点真实页面。公式用例通过 request bridge 模拟 agent 回写，不调用 LLM。
-
-### 4.1 字段 token 插入
+### 前端
 
 ```bash
 cd web
-npm run test:insert
+npm ci
+npm run typecheck
+npm run test:unit
+npm run build
 ```
 
-验证：
+CI 配置见 [.github/workflows/ci.yml](../.github/workflows/ci.yml)，与上述命令一致，并额外构建 wheel 检查随包 UI 资源。
 
-- 点 `订单!C 金额`、`订单!D 税率` → 输入框出现 `[订单!C 金额] [订单!D 税率]`
-- 光标移到最前面，点 `订单!E 税额` → token 插到最前面
-- 点 token 的 × → token 数量减少，左侧按钮取消选中
+## 2. 真实飞书环境手工验证
 
-### 4.2 获取可选 sheet
+需要 `lark-cli` 已登录 user 身份（`lark-cli auth status`），以及一个**测试用**飞书电子表格（不要使用生产表）。
 
 ```bash
-cd web
-npm run test:sheets
+feishu-lineage doctor
+feishu-lineage sheets --url "https://xxx.feishu.cn/sheets/TOKEN"
+feishu-lineage analyze --url "https://xxx.feishu.cn/sheets/TOKEN"
+feishu-lineage ui --no-open   # http://127.0.0.1:8000
 ```
 
-验证：
+建议按以下顺序检查：
 
-- 输入 URL → 点“获取可选 sheet” → 出现 sheet 选项，默认全选
-- 取消一个 → 选中数量减少
-- 点“分析表格” → 请求体只带选中的 sheet；清空则按全部处理
+1. **分析 / 预览**：UI 选择表格分析；确认 sheet 列表、列角色、血缘配方、预览（标题/副标题/表头/数据/合计/备注）与行数上限。
+2. **MCP 接入**：配置任意 MCP 客户端运行 `feishu-lineage mcp`；在 UI 提交单个请求，依次调用 `list_pending_formula_requests` → `get_formula_request` → `submit_formula`，确认 UI 显示公式/规则总结/试算。
+3. **多目标批量**：UI 添加 2 个目标并提交；`list_pending_formula_requests` 应共享 `context_id`；用 `get_formula_batch(context_id)` 一次取共享 prompt + 各目标差异，再分别提交。
+4. **附件**：上传大文本文件（>8000 字）确认 UI 显示「已截断」，prompt 中 `text_total_chars` / `text_truncated` / `path` 正确，单文件 ≤8000、合计 ≤16000。
+5. **写回**：只对**新的空列**测试。检查源数据/公式/混合列均被拒绝；为新列创建表头、输入起止行、输入确认文本 `sheet!列` 后写入；确认回读、CSV/XLSX 备份、写入历史、审计、撤销均正常，并确认撤销后单元格恢复为空。
+6. **新鲜度**：修改测试表表头（或新增列）后点「检查更新」，确认提示结构变化；恢复后检查通过。
 
-### 4.3 目标 sheet / 目标列
-
-```bash
-cd web
-npm run test:target
-```
-
-验证：
-
-- 目标 sheet 只列已分析的 sheet
-- 目标列可以输入已有列（如 `A`）或新列字母（如 `Z`）
-- 选源数据列 `A` → 出现“当前版本不可写回”提示
-- 输入新列 `Z` → 提示消失，`CURRENT TARGET` 显示 `汇总!Z`
-- 提交请求的 `target.column = Z`，prompt 标记“新列”
-
-### 4.4 公式生成（跨 sheet）
-
-```bash
-cd web
-npm run test:formula
-```
-
-验证：
-
-- 点 `订单!B 客户`、`订单!F 含税金额`
-- 目标 sheet `汇总`，目标列 `C`
-- 意图：按当前行的客户，汇总订单表里这个客户的含税金额
-- 期望公式：`=SUMIF('订单'!B:B,A2,'订单'!F:F)`
-
-> 这个用例会创建 UI 请求，再通过 `/api/formula/requests/{id}/submit` 模拟 agent 回写；不需要 Claude/API key。
-
-### 4.5 手工验证新规则
-
-在页面上点 `订单!C 金额`、`订单!D 税率`，目标选 `订单!G`，输入：
-
-```text
-按金额乘以 (1+税率) 算含税金额，超过 1500 标记大额，否则普通
-```
-
-已验证输出：
-
-```text
-=IF(C2*(1+D2)>1500,"大额","普通")
-```
-
-### 4.6 完整 smoke
-
-```bash
-cd web
-npm run test:smoke
-```
-
-输出公式、解释、配方高亮数量，并写 `work/test-artifacts/smoke-result.png`。
-
-### 4.7 边界与性能原型
-
-原型脚本在 `scripts/dev/prototypes/`，输出在 `work/prototypes/`（已 gitignore）。
-
-```bash
-# 公式解析边界
-python -I scripts/dev/prototypes/gen_parser_edge.py
-python -I -m feishu_lineage.analyze \
-  --input work/prototypes/parser_edge_fetched.json \
-  --out work/prototypes/parser_edge_analysis.json
-
-# 大数据性能：生成 200/600 列分析数据，起两个临时后端，再用 Playwright 量
-python -I scripts/dev/prototypes/gen_large_analysis.py
-FEISHU_LINEAGE_ANALYSIS=work/prototypes/large_analysis_5x40.json \
-  python -m uvicorn feishu_lineage.web_api:app --port 8001
-BASE_URL=http://127.0.0.1:8001 \
-  node scripts/dev/prototypes/perf-large.mjs
-```
-
-公式 validator 的回归测试见 `tests/test_formula_validate.py`；报告 XSS 回归见 `tests/test_render_report.py`。
-
-原型结论见 [reviews/ai-failure-patterns.md](reviews/ai-failure-patterns.md)。
-
-### 4.8 回归测试与性能预算
-
-```bash
-# 前端纯函数单测（Vitest + jsdom）
-cd web && npm run test:unit
-
-# Python 回归：XSS、公式 validator、parser 边界
-python -m unittest discover -s tests -v
-
-# 性能预算（默认 8000；大数据用 8001/8002）
-cd web && npm run test:perf
-```
-
-大数据性能预算示例：
-
-```bash
-python -I scripts/dev/prototypes/gen_large_analysis.py
-FEISHU_LINEAGE_HOME=work/plugin-home \
-FEISHU_LINEAGE_ANALYSIS=work/prototypes/large_analysis_10x60.json \
-  python -m uvicorn feishu_lineage.web_api:app --port 8002
-cd web
-BASE_URL=http://127.0.0.1:8002 npm run test:perf
-```
-
-预算：加载 < 2.5s、DOM < 30k、heap < 100MB、页面高度 < 40,000px（600 列实测 428ms / 10,120 DOM / 8.6MB / 26,450px）。
-
-## 5. API 测试
-
-```bash
-curl -s http://127.0.0.1:8000/api/health
-curl -s http://127.0.0.1:8000/api/analysis | head -c 500
-```
-
-获取可选 sheet：
-
-```bash
-curl -s -X POST http://127.0.0.1:8000/api/sheets \
-  -H "Content-Type: application/json" \
-  -d '{"url":"https://xxx.feishu.cn/sheets/TOKEN"}'
-```
-
-创建公式请求（UI 同款）：
-
-```bash
-curl -s -X POST http://127.0.0.1:8000/api/formula/requests \
-  -H "Content-Type: application/json" \
-  --data-binary @web/tests/fixtures/formula_req.json
-```
-
-模拟 agent 回写：
-
-```bash
-curl -s -X POST http://127.0.0.1:8000/api/formula/requests/<ID>/submit \
-  -H "Content-Type: application/json" \
-  -d "{\"formula\":\"=SUMIF('订单'!B:B,A2,'订单'!F:F)\",\"explanation\":\"按客户汇总\"}"
-```
-
-## 6. 常见问题
+## 3. 常见问题
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 页面加载失败 / 404 | 没有 analysis 数据 | `feishu-lineage analyze --url ...`，或 UI 顶部粘贴链接分析 |
-| 点“提交给 Agent”一直等待 | 没有 MCP agent 连接 | `feishu-lineage requests --status pending`，然后 `feishu-lineage submit ...`，或配置 MCP client |
-| 读表权限错误 | user token 过期 | `lark-cli auth login --domain sheets`；`feishu-lineage doctor` |
-| 端口占用 | 8000/5173 已有进程 | 换端口或结束旧进程 |
-| UI 静态资源 404 | wheel 里没带 web 资源 | 重新构建 wheel；确认 `feishu_lineage/web/index.html` 存在 |
-| 测试脚本 0 个高亮 | 页面结构变了 | 更新选择器；当前使用 `.recipe-chip.selected` / `.recipe-target.selected` |
-
-## 7. 截图
-
-UI 截图在本地运行测试时生成到 `work/`（已 gitignore），不随仓库提交；需要给文档用时请使用脱敏后的示例表链接重新截图。
-
-过程截图不要放进仓库根目录，统一由 `work/` 承载并在 `.gitignore` 中忽略。
+| MCP `analyze_spreadsheet` 卡住 | 子进程继承了 MCP stdio stdin（旧版本） | 升级到含 `stdin=DEVNULL` 修复的版本 |
+| 页面加载失败 / 404 | 还没有 analysis 数据 | 在 UI 顶部粘贴链接分析，或运行 `feishu-lineage analyze` |
+| 点“提交给 Agent”一直等待 | 没有 MCP agent 连接 | 配置 MCP 客户端，或用 `feishu-lineage requests` / `submit` |
+| 读表权限错误 | `lark-cli` user token 过期 | `lark-cli auth login --domain sheets` |
+| 写回被拒绝 | 目标列是源数据/公式/混合列 | 选择新列或空列（如 `H`、`Z`） |
+| 端口占用 | 8000/5173 已有进程 | 换端口 `feishu-lineage ui --port 8010` |
+| UI 静态资源 404 | wheel 未包含 `feishu_lineage/web` | 重新构建 wheel，确认包内存在 `web/index.html` 与 `web/assets` |

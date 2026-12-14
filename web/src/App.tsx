@@ -11,6 +11,7 @@ import AnalyzeBar from './components/AnalyzeBar'
 import FreshnessBar from './components/FreshnessBar'
 import WriteHistory from './components/WriteHistory'
 import { formatTimestamp } from './format'
+import { hasCross, orderSheets } from './lineage'
 
 export default function App() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
@@ -59,11 +60,7 @@ export default function App() {
 
   const orderedSheets = useMemo(() => {
     if (!analysis) return []
-    return [...analysis.sheets].sort(
-      (a, b) =>
-        (a.cross_sheet_edges || []).length -
-        (b.cross_sheet_edges || []).length,
-    )
+    return orderSheets(analysis.sheets)
   }, [analysis])
 
   function pickField(field: FieldRef) {
@@ -75,15 +72,6 @@ export default function App() {
     setError('')
     setSelectedFields([])
     setTargetKeys([])
-  }
-
-  function hasCross(from: string, to: string) {
-    return (analysis?.global.sheet_edges || []).some(
-      (e) =>
-        e.from_sheet === from &&
-        e.to_sheet === to &&
-        e.from_sheet !== e.to_sheet,
-    )
   }
 
   if (error) {
@@ -203,7 +191,7 @@ export default function App() {
                   </span>
                 </span>
                 {index < orderedSheets.length - 1 ? (
-                  hasCross(sheet.title, orderedSheets[index + 1].title) ? (
+                  hasCross(analysis, sheet.title, orderedSheets[index + 1].title) ? (
                     <span className="sheet-flow-arrow">跨 sheet</span>
                   ) : (
                     <span className="sheet-flow-sep">·</span>
