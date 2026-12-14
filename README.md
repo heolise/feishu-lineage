@@ -129,7 +129,11 @@ python -m pytest -q
 cd web && npm ci && npm run build && npm run test:unit
 ```
 
-开发时前端可运行 `cd web && npm run dev`（Vite 5173），后端用 `feishu-lineage ui --port 8000`（Vite 已代理 `/api`）。
+开发模式说明：
+
+- `feishu-lineage ui --no-open --port 8000` 启动 FastAPI；它同时挂载随包静态 UI（`feishu_lineage/web`），但**开发时只把它当 API 服务用**，不需要打开 8000 的页面。
+- 另开终端执行 `cd web && npm run dev`，访问 **http://127.0.0.1:5173**：Vite 直接服务 `web/src` 源码（热更新），并把 `/api` 代理到 8000。
+- 因此 8000 的页面是打包后的生产 UI，5173 才是开发用前端；两者不是两个独立产品。
 
 ## 许可证
 
