@@ -134,7 +134,7 @@ cd web && npm ci && npm run build && npm run test:unit
 本地开发模式（仅开发时需要 5173，不参与正式运行）：
 
 - `feishu-lineage ui --no-open --port 8000` 启动 FastAPI；它同时挂载随包静态 UI（`feishu_lineage/web`），开发时只把它当 API 服务用。
-- 另开终端执行 `cd web && npm run dev`，访问 **http://127.0.0.1:5173**：Vite 直接服务 `web/src` 源码（热更新），并把 `/api` 代理到 8000。
+- 另开终端执行 `cd web && npm run dev`，访问 [http://127.0.0.1:5173](http://127.0.0.1:5173)：Vite 直接服务 `web/src` 源码（热更新），并把 `/api` 代理到 8000。
 - 正式运行时不需要启动 Vite，也不需要 5173；只运行 `feishu-lineage ui`，浏览器开 8000 即可。
 
 ## 许可证
