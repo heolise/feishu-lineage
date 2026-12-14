@@ -1,6 +1,6 @@
 # 飞书表格数据血缘插件
 
-独立 Python 包，**不绑定 Claude Code**：
+独立 Python 包：
 
 - **CLI**：任何能执行命令的 agent 都能用
 - **MCP server**：任何 MCP 客户端都能用
@@ -49,7 +49,7 @@ feishu-lineage ui
 
 正式运行只需要这一个命令、一个端口（默认 8000），不需要 Node、Vite 或 5173：打包后的前端已随 wheel 分发，由同一个 FastAPI 进程提供静态页面和 `/api`。
 
-MCP 客户端配置（通用，不是 Claude Code 专属）：
+MCP 客户端配置（通用）：
 
 ```json
 {
