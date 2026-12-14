@@ -23,6 +23,7 @@ import type {
 import { ROLE_COLOR, ROLE_LABEL } from '../theme'
 import { serializeNode, tokenFor } from '../intent'
 import WritePanel from './WritePanel'
+import SheetPreview from './SheetPreview'
 
 type RuleAttachment = {
   id: string
@@ -51,6 +52,34 @@ const BLOCKED_EXTENSIONS = new Set([
   'html',
   'htm',
 ])
+
+function letterToIndex(letter: string): number {
+  let value = 0
+  for (const ch of letter.toUpperCase()) {
+    if (ch < 'A' || ch > 'Z') continue
+    value = value * 26 + (ch.charCodeAt(0) - 64)
+  }
+  return value
+}
+
+function indexToLetter(index: number): string {
+  let value = Math.max(1, index)
+  let out = ''
+  while (value > 0) {
+    value -= 1
+    out = String.fromCharCode(65 + (value % 26)) + out
+    value = Math.floor(value / 26)
+  }
+  return out
+}
+
+function nextColumn(sheet: { columns: { letter: string }[] }): string {
+  const last = (sheet.columns || []).reduce(
+    (max, column) => Math.max(max, letterToIndex(column.letter || '')),
+    0,
+  )
+  return indexToLetter(last + 1)
+}
 
 type FormulaTarget = {
   sheet: string
@@ -146,28 +175,22 @@ const FormulaWorkbench = forwardRef<
   const lastFieldsKey = useRef('')
 
   useEffect(() => {
-    const preferred =
-      options.find((o) => o.role === 'formula' || o.role === 'mixed') ||
-      options[0]
-    if (!preferred) {
+    const defaultSheet = sheets[0]
+    if (!defaultSheet) {
       setTargets([])
       return
     }
-    setTargetSheet(preferred.sheet)
-    setTargetColumn(preferred.column)
-    const preferredSheet = sheets.find(
-      (sheet) => sheet.title === preferred.sheet,
-    )
-    setRow((preferredSheet?.header_row || 1) + 1)
+    const column = nextColumn(defaultSheet)
+    setTargetSheet(defaultSheet.title)
+    setTargetColumn(column)
+    setRow((defaultSheet.header_row || 1) + 1)
     setTargets([
       {
-        sheet: preferred.sheet,
-        column: preferred.column,
-        name: preferred.name,
-        role: preferred.role,
+        sheet: defaultSheet.title,
+        column,
       },
     ])
-  }, [options])
+  }, [options, sheets])
 
   useEffect(() => {
     onTargetsChangeRef.current?.(
@@ -227,6 +250,7 @@ const FormulaWorkbench = forwardRef<
                 formula: record.formula,
                 rule_summary: record.rule_summary,
                 explanation: record.explanation,
+                trials: record.trials,
                 assumptions: record.assumptions,
                 warnings: record.warnings,
               },
@@ -287,6 +311,12 @@ const FormulaWorkbench = forwardRef<
   const targetLabel = (target: FormulaTarget) =>
     `${target.sheet}!${target.column}${target.name ? ` ${target.name}` : ''}`
   const sourceTargets = targets.some((target) => target.role === 'source')
+  const builderOption = options.find(
+    (item) => item.sheet === targetSheet && item.column === targetColumn,
+  )
+  const builderLocked =
+    !!builderOption &&
+    ['source', 'mixed', 'formula'].includes(builderOption.role)
   const canAddTarget =
     !!targetSheet &&
     /^[A-Za-z]{1,3}$/.test(targetColumn) &&
@@ -860,29 +890,46 @@ const FormulaWorkbench = forwardRef<
             添加目标
           </button>
         </div>
+        {builderLocked ? (
+          <p className="target-warning">
+            已有列在 MVP 不可写回；可以生成公式，但请新建空列写入。
+          </p>
+        ) : null}
         <div className="target-list">
-          {targets.map((target) => (
-            <span
-              className="target-chip"
-              key={`${target.sheet}!${target.column}`}
-              title={targetLabel(target)}
-            >
-              <span className="target-chip-name">{targetLabel(target)}</span>
-              <button
-                type="button"
-                className="target-chip-x"
-                onClick={() => removeTarget(target.sheet, target.column)}
-                aria-label={`移除目标 ${targetLabel(target)}`}
+          {targets.map((target) => {
+            const writable =
+              !target.role ||
+              target.role === 'empty' ||
+              target.role === 'new'
+            return (
+              <span
+                className={`target-chip${writable ? ' writable' : ' locked'}`}
+                key={`${target.sheet}!${target.column}`}
+                title={targetLabel(target)}
               >
-                ×
-              </button>
-            </span>
-          ))}
+                <span className="target-chip-name">{targetLabel(target)}</span>
+                <span className="target-chip-role">
+                  {writable
+                    ? '可写'
+                    : `${ROLE_LABEL[target.role as Role]} · 不可写`}
+                </span>
+                <button
+                  type="button"
+                  className="target-chip-x"
+                  onClick={() => removeTarget(target.sheet, target.column)}
+                  aria-label={`移除目标 ${targetLabel(target)}`}
+                >
+                  ×
+                </button>
+              </span>
+            )
+          })}
         </div>
         {sourceTargets ? (
           <p className="target-warning">会覆盖人工录入列</p>
         ) : null}
 
+        <SheetPreview sheetTitle={targetSheet} />
       </div>
 
       <div className="chat-thread">
@@ -981,6 +1028,33 @@ const FormulaWorkbench = forwardRef<
                     >
                       复制
                     </button>
+                  </div>
+                ) : null}
+                {item.result.rule_summary &&
+                item.result.explanation &&
+                item.result.rule_summary !== item.result.explanation ? (
+                  <div className="formula-explain">
+                    <strong>公式解释</strong>
+                    <p>{item.result.explanation}</p>
+                  </div>
+                ) : null}
+                {item.result.trials?.length ? (
+                  <div className="trials">
+                    <strong>试算</strong>
+                    <ul>
+                      {item.result.trials.map((trial, index) => (
+                        <li key={index}>
+                          第 {trial.row ?? '?'} 行：
+                          {trial.inputs
+                            ? Object.entries(trial.inputs)
+                                .map(([key, value]) => `${key}=${value}`)
+                                .join('，')
+                            : ''}
+                          {' → '}
+                          {String(trial.result ?? '')}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 ) : null}
                 {item.result.assumptions?.length ? (

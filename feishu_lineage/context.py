@@ -200,7 +200,13 @@ def build_context(
 
 【返回要求】
 1. 只返回一个 JSON 对象，不要 markdown 代码块，不要额外解释。
-2. JSON 字段：formula（以 = 开头）、explanation（中文大白话 1-3 句）、assumptions（字符串数组）、warnings（字符串数组）。
+2. JSON 字段：
+   - formula：以 = 开头
+   - rule_summary：2-4 句中文大白话，说明业务规则
+   - explanation：逐段解释公式，点明每一段用了哪一列、为什么这样算
+   - assumptions：字符串数组
+   - warnings：字符串数组
+   - trials：2-3 个试算样例，数组元素格式为 {{"row": 示例行, "inputs": {{"列名": 输入值}}, "result": 计算结果}}
 3. 公式兼容飞书电子表格；跨 sheet 引用用 'sheet标题'!列 的形式。
 4. 必须使用真实单元格引用（如 A2、C2），不要使用 # 占位符。
 5. 不要编造不存在的字段。

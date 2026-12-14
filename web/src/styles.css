@@ -1939,3 +1939,202 @@ textarea {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Sheet preview */
+.sheet-preview {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.sheet-preview-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.sheet-preview-head h3 {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sheet-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+}
+
+.sheet-preview-scroll {
+  max-height: 250px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.sheet-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.sheet-preview th,
+.sheet-preview td {
+  padding: 5px 7px;
+  border-bottom: 1px solid #f1f5f9;
+  text-align: left;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-preview th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8fafc;
+  color: #57534e;
+  font-weight: 700;
+}
+
+.sheet-preview tr:last-child td {
+  border-bottom: none;
+}
+
+.preview-row-num {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.preview-type {
+  display: inline-flex;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.preview-type.title,
+.preview-type.subtitle {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.preview-type.header {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.preview-type.data {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.preview-type.total {
+  background: #fff7ed;
+  color: #b45309;
+}
+
+.preview-type.note {
+  background: #f8fafc;
+  color: var(--muted);
+}
+
+.preview-row.header {
+  background: #f3f8f8;
+  font-weight: 700;
+}
+
+.preview-row.total {
+  background: #fffaf3;
+}
+
+.preview-row.note {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.preview-omitted {
+  padding: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+}
+
+.target-chip-role {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.target-chip.locked {
+  border-color: #fecaca;
+  background: #fff7f7;
+}
+
+.target-chip.locked .target-chip-role {
+  background: #fef2f2;
+  color: var(--danger);
+}
+
+.formula-explain {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #44403c;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.formula-explain p {
+  margin: 4px 0 0;
+}
+
+.trials {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.trials ul {
+  margin: 4px 0 0 18px;
+  padding: 0;
+}
+
+.write-after {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.write-after-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.write-audit {
+  max-height: 160px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.6;
+}

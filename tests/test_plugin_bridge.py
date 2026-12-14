@@ -107,6 +107,29 @@ class PluginFixture(unittest.TestCase):
         self.assertEqual(result["status"], "invalid")
         self.assertTrue(any("#" in e for e in result["errors"]))
 
+    def test_bridge_stores_rule_summary_and_trials(self):
+        ctx = context.build_context(
+            ANALYSIS,
+            payload()["target"],
+            payload()["fields"],
+            payload()["intent"],
+            analysis_path=self.analysis,
+        )
+        request = bridge.create_request(ctx, analysis_path=self.analysis)
+        result = bridge.submit_formula(
+            request["id"],
+            "=SUMIF('订单'!B:B,A2,'订单'!F:F)",
+            "说明",
+            [],
+            [],
+            "规则总结",
+            [{"row": 2, "inputs": {"客户": "甲公司"}, "result": 1695}],
+        )
+        self.assertTrue(result["ok"])
+        stored = bridge.get_request(request["id"])
+        self.assertEqual(stored["rule_summary"], "规则总结")
+        self.assertEqual(stored["trials"][0]["result"], 1695)
+
     def test_mcp_tools_registered(self):
         from feishu_lineage.mcp_server import mcp
 

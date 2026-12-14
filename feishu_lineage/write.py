@@ -14,11 +14,11 @@ import secrets
 import time
 from pathlib import Path
 
-from . import fetch, paths
+from . import fetch, paths, preview
 from .validate import TARGET_COLUMN_RE, validate_formula
 
 MAX_WRITE_ROWS = 5000
-PLAN_TTL_SECONDS = 10 * 60
+PLAN_TTL_SECONDS = 24 * 60 * 60
 CELL_RE = re.compile(
     r"(?<![A-Za-z0-9_$'])(\$?[A-Za-z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(!'])"
 )
@@ -103,6 +103,7 @@ def check_target(analysis: dict, target: dict) -> dict:
     role = _role(sheet, column)
 
     needs_header = not header
+    data_start, data_end = preview.data_range(analysis, sheet_title)
     result = {
         "ok": True,
         "can_write": True,
@@ -113,9 +114,16 @@ def check_target(analysis: dict, target: dict) -> dict:
         "header_row": header_row,
         "role": role,
         "row_count": row_count,
+        "data_start_row": data_start,
+        "data_end_row": data_end,
         "error": None,
     }
-    if role in {"source", "mixed"}:
+    if role == "formula":
+        result.update(
+            can_write=False,
+            error="MVP 只允许写入新列/空列，已有公式列暂不支持",
+        )
+    elif role in {"source", "mixed"}:
         result.update(
             can_write=False,
             error="目标列包含人工数据，禁止写入",
@@ -470,6 +478,12 @@ def apply_plan(
                 raise WriteError("表头写入回读校验失败")
 
         result.update(ok=True, readback_ok=True, mismatches=[])
+        plan["applied_at"] = _now_iso()
+        plan["applied"] = True
+        _plan_path(plan_id).write_text(
+            json.dumps(plan, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
         _audit(
             {
                 "event": "apply",
@@ -512,6 +526,151 @@ def apply_plan(
             }
         )
         return result
+
+
+def _verified_plan(plan_id: str, token: str) -> dict:
+    path = _plan_path(plan_id)
+    if not path.exists():
+        raise WriteError("写入计划不存在或已过期")
+    plan = json.loads(path.read_text(encoding="utf-8"))
+    if int(plan.get("expires_at") or 0) < int(time.time()):
+        raise WriteError("写入计划已过期")
+    if not hmac.compare_digest(_plan_token(plan), token or ""):
+        raise WriteError("写入计划校验失败")
+    return plan
+
+
+def get_backup(plan_id: str, token: str) -> dict:
+    plan = _verified_plan(plan_id, token)
+    return {
+        "ok": True,
+        "plan_id": plan_id,
+        "target": plan.get("target"),
+        "header_row": plan.get("header_row"),
+        "needs_header": plan.get("needs_header"),
+        "old_header": plan.get("old_header"),
+        "cells": plan.get("cells") or [],
+        "applied_at": plan.get("applied_at"),
+    }
+
+
+def undo_plan(plan_id: str, token: str, confirmed: bool = True) -> dict:
+    if not confirmed:
+        raise WriteError("撤销需要用户确认")
+    plan = _verified_plan(plan_id, token)
+    if not plan.get("applied"):
+        raise WriteError("这次写入还没有成功记录，无法撤销")
+    if plan.get("undone_at"):
+        raise WriteError("这次写入已经撤销过了")
+
+    analysis_path = paths.analysis_path()
+    if not analysis_path.exists():
+        raise WriteError("找不到分析数据")
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    sheet = _sheet(analysis, plan["target"]["sheet"])
+    column = plan["target"]["column"]
+    start_row = plan["start_row"]
+    end_row = plan["end_row"]
+    rng = f"{column}{start_row}:{column}{end_row}"
+    header_range = f"{column}{plan['header_row']}"
+    cells = plan["cells"]
+    needs_header = bool(plan.get("needs_header"))
+
+    restored = _restore(
+        analysis,
+        sheet,
+        rng,
+        cells,
+        header_range if needs_header else None,
+        plan.get("old_header") or "",
+    )
+    readback = _read_range(analysis, sheet, rng)
+    mismatches = []
+    for index, cell in enumerate(cells):
+        actual = readback[index] if index < len(readback) else {
+            "formula": "",
+            "value": "",
+        }
+        expected_formula = cell.get("old_formula") or ""
+        if expected_formula and actual.get("formula", "").strip() != expected_formula.strip():
+            mismatches.append(
+                {
+                    "row": cell["row"],
+                    "expected": expected_formula,
+                    "actual": actual.get("formula", ""),
+                }
+            )
+    if needs_header:
+        header_cells = _read_range(analysis, sheet, header_range)
+        actual_header = header_cells[0]["value"] if header_cells else ""
+        if actual_header.strip() != (plan.get("old_header") or ""):
+            mismatches.append(
+                {
+                    "row": plan["header_row"],
+                    "expected": plan.get("old_header") or "",
+                    "actual": actual_header,
+                }
+            )
+
+    if mismatches:
+        _audit(
+            {
+                "event": "undo_failed",
+                "at": _now_iso(),
+                "plan_id": plan_id,
+                "sheet": plan["target"]["sheet"],
+                "column": column,
+                "range": rng,
+                "mismatches": len(mismatches),
+            }
+        )
+        return {
+            "ok": False,
+            "plan_id": plan_id,
+            "restored": restored,
+            "mismatches": mismatches,
+            "error": "撤销回读校验失败",
+        }
+
+    plan["undone_at"] = _now_iso()
+    _plan_path(plan_id).write_text(
+        json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    _audit(
+        {
+            "event": "undo",
+            "at": plan["undone_at"],
+            "plan_id": plan_id,
+            "sheet": plan["target"]["sheet"],
+            "column": column,
+            "range": rng,
+            "count": len(cells),
+            "ok": True,
+        }
+    )
+    return {
+        "ok": True,
+        "plan_id": plan_id,
+        "target": plan["target"],
+        "range": rng,
+        "count": len(cells),
+        "restored": restored,
+        "mismatches": [],
+    }
+
+
+def read_audit(limit: int = 20) -> list[dict]:
+    path = paths.home() / "write_audit.jsonl"
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    out = []
+    for line in lines[-max(1, min(limit, 200)):]:
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return list(reversed(out))
 
 
 def _restore(

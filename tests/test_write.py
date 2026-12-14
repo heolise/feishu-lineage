@@ -97,54 +97,57 @@ class WriteSafetyTests(unittest.TestCase):
         self.assertFalse(result["can_write"])
         self.assertIn("人工数据", result["error"])
 
-    def test_formula_column_is_writable(self):
+    def test_formula_column_blocked_for_mvp(self):
         with patch.object(
             write, "_read_range", return_value=[{"formula": "", "value": "总金额"}]
-        ):
+        ), patch.object(write.preview, "data_range", return_value=(2, 4)):
             result = write.check_target(
                 ANALYSIS, {"sheet": "汇总", "column": "C"}
             )
-        self.assertTrue(result["can_write"])
-        self.assertEqual(result["header"], "总金额")
+        self.assertFalse(result["can_write"])
+        self.assertIn("新列/空列", result["error"])
 
     def test_plan_and_apply(self):
-        written = {"done": False}
+        state = {"header": False, "formula": False}
 
         def fake_read(analysis, sheet, rng):
-            if rng == "C1":
-                return [{"formula": "", "value": "总金额"}]
-            if written["done"]:
+            if rng == "Z1":
                 return [
                     {
-                        "formula": "=SUMIF('订单'!B:B,A2,'订单'!F:F)",
-                        "value": "100",
-                    },
-                    {
-                        "formula": "=SUMIF('订单'!B:B,A3,'订单'!F:F)",
-                        "value": "200",
-                    },
+                        "formula": "",
+                        "value": "新列" if state["header"] else "",
+                    }
                 ]
-            return [
-                {"formula": "", "value": "100"},
-                {"formula": "", "value": "200"},
-            ]
+            if rng == "Z2:Z3":
+                if state["formula"]:
+                    return [
+                        {"formula": "=A2+1", "value": "101"},
+                        {"formula": "=A3+1", "value": "102"},
+                    ]
+                return [
+                    {"formula": "", "value": ""},
+                    {"formula": "", "value": ""},
+                ]
+            return []
 
         def fake_write(analysis, sheet, rng, values):
-            written["done"] = True
-            self.assertEqual(rng, "C2:C3")
-            self.assertEqual(len(values), 2)
+            if rng == "Z1":
+                state["header"] = True
+            if rng == "Z2:Z3":
+                state["formula"] = True
             return {}
 
         with patch.object(write, "_read_range", side_effect=fake_read), patch.object(
             write, "_write_range", side_effect=fake_write
-        ):
+        ), patch.object(write.preview, "data_range", return_value=(2, 3)):
             plan = write.build_plan(
                 ANALYSIS,
-                {"sheet": "汇总", "column": "C"},
-                "=SUMIF('订单'!B:B,A2,'订单'!F:F)",
+                {"sheet": "汇总", "column": "Z"},
+                "=A2+1",
                 2,
                 2,
                 3,
+                header="新列",
             )
             self.assertTrue(plan["ok"])
             self.assertEqual(plan["range"]["count"], 2)
@@ -153,7 +156,7 @@ class WriteSafetyTests(unittest.TestCase):
                 plan["plan_id"],
                 plan["token"],
                 confirmed=True,
-                confirmation="汇总!C",
+                confirmation="汇总!Z",
             )
         self.assertTrue(result["ok"])
         self.assertTrue(result["readback_ok"])
@@ -184,6 +187,65 @@ class WriteSafetyTests(unittest.TestCase):
         changed["target"]["column"] = "E"
         changed["end_row"] = 4
         self.assertNotEqual(first, write._plan_token(changed))
+
+    def test_undo_after_apply(self):
+        state = {"header": False, "formula": False}
+
+        def fake_read(analysis, sheet, rng):
+            if rng == "Z1":
+                return [
+                    {
+                        "formula": "",
+                        "value": "新列" if state["header"] else "",
+                    }
+                ]
+            if rng == "Z2:Z2":
+                return [
+                    {
+                        "formula": "=A2+1" if state["formula"] else "",
+                        "value": "101" if state["formula"] else "",
+                    }
+                ]
+            return []
+
+        def fake_write(analysis, sheet, rng, values):
+            if rng == "Z1":
+                state["header"] = values[0][0] == "新列"
+            if rng == "Z2:Z2":
+                cell = values[0][0]
+                state["formula"] = (
+                    isinstance(cell, dict) and cell.get("text") == "=A2+1"
+                )
+            return {}
+
+        with patch.object(write, "_read_range", side_effect=fake_read), patch.object(
+            write, "_write_range", side_effect=fake_write
+        ), patch.object(write.preview, "data_range", return_value=(2, 2)):
+            plan = write.build_plan(
+                ANALYSIS,
+                {"sheet": "汇总", "column": "Z"},
+                "=A2+1",
+                2,
+                2,
+                2,
+                header="新列",
+            )
+            self.assertTrue(
+                write.apply_plan(
+                    plan["plan_id"],
+                    plan["token"],
+                    True,
+                    "汇总!Z",
+                )["ok"]
+            )
+            backup = write.get_backup(plan["plan_id"], plan["token"])
+            self.assertTrue(backup["ok"])
+            undone = write.undo_plan(
+                plan["plan_id"], plan["token"], True
+            )
+        self.assertTrue(undone["ok"])
+        self.assertFalse(state["header"])
+        self.assertFalse(state["formula"])
 
     def test_new_column_header_plan(self):
         written = {"header": False, "formula": False}

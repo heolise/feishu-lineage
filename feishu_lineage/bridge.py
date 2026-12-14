@@ -97,6 +97,8 @@ def submit_formula(
     explanation: str = "",
     assumptions: list[str] | None = None,
     warnings: list[str] | None = None,
+    rule_summary: str = "",
+    trials: list[dict] | None = None,
 ) -> dict:
     request = get_request(request_id)
     analysis_path = Path(
@@ -126,7 +128,9 @@ def submit_formula(
             {
                 "status": "invalid",
                 "formula": formula,
+                "rule_summary": rule_summary.strip(),
                 "explanation": explanation.strip(),
+                "trials": trials or [],
                 "assumptions": assumptions or [],
                 "warnings": merged_warnings,
                 "errors": errors,
@@ -138,6 +142,9 @@ def submit_formula(
             "ok": False,
             "status": "invalid",
             "formula": formula,
+            "rule_summary": rule_summary.strip(),
+            "explanation": explanation.strip(),
+            "trials": trials or [],
             "errors": errors,
             "warnings": merged_warnings,
         }
@@ -146,7 +153,9 @@ def submit_formula(
         {
             "status": "completed",
             "formula": formula,
+            "rule_summary": rule_summary.strip(),
             "explanation": explanation.strip(),
+            "trials": trials or [],
             "assumptions": assumptions or [],
             "warnings": merged_warnings,
             "errors": [],
@@ -159,7 +168,9 @@ def submit_formula(
         "status": "completed",
         "id": request_id,
         "formula": formula,
+        "rule_summary": rule_summary.strip(),
         "explanation": explanation.strip(),
+        "trials": trials or [],
         "assumptions": assumptions or [],
         "warnings": merged_warnings,
     }

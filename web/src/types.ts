@@ -99,11 +99,18 @@ export interface FormulaRequest {
   attachments?: FormulaAttachment[]
 }
 
+export interface FormulaTrial {
+  row?: number
+  inputs?: Record<string, unknown>
+  result?: unknown
+}
+
 export interface FormulaResponse {
   ok: boolean
   formula?: string
   rule_summary?: string
   explanation?: string
+  trials?: FormulaTrial[]
   assumptions?: string[]
   warnings?: string[]
   error?: string
@@ -142,6 +149,8 @@ export interface WriteCheck {
   header_row: number
   role: string
   row_count: number
+  data_start_row?: number | null
+  data_end_row?: number | null
 }
 
 export interface WriteSample {
@@ -188,9 +197,69 @@ export interface FormulaRequestRecord {
   formula?: string
   rule_summary?: string
   explanation?: string
+  trials?: FormulaTrial[]
   assumptions?: string[]
   warnings?: string[]
   errors?: string[]
   error?: string
   submitted_at?: string
+}
+
+export interface PreviewCell {
+  value: string
+  formula: string
+}
+
+export interface PreviewRow {
+  row: number
+  type: 'title' | 'subtitle' | 'header' | 'data' | 'total' | 'note' | 'empty'
+  non_empty: number
+  cells: PreviewCell[]
+}
+
+export interface SheetPreviewData {
+  sheet: string
+  header_row: number
+  row_count: number
+  data_start_row?: number | null
+  data_end_row?: number | null
+  columns: { letter: string; name: string; role: string }[]
+  rows: PreviewRow[]
+  omitted?: number
+}
+
+export interface WriteUndoResult {
+  ok: boolean
+  plan_id: string
+  target?: { sheet: string; column: string; header: string }
+  range?: string
+  count?: number
+  restored?: boolean
+  mismatches?: unknown[]
+  error?: string
+}
+
+export interface WriteBackup {
+  ok: boolean
+  plan_id: string
+  target?: { sheet: string; column: string; header: string }
+  header_row?: number
+  needs_header?: boolean
+  old_header?: string
+  cells: WriteSample[]
+  applied_at?: string
+}
+
+export interface WriteAuditEntry {
+  event: string
+  at: string
+  plan_id: string
+  sheet?: string
+  column?: string
+  range?: string
+  count?: number
+  ok?: boolean
+  error?: string
+  rolled_back?: boolean
+  header_created?: boolean
 }

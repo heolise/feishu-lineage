@@ -1,7 +1,15 @@
 import { useState } from 'react'
-import { applyWrite, checkWrite, planWrite } from '../api'
+import {
+  applyWrite,
+  backupWrite,
+  checkWrite,
+  loadWriteAudit,
+  planWrite,
+  undoWrite,
+} from '../api'
 import type {
   WriteApplyResult,
+  WriteAuditEntry,
   WriteCheck,
   WritePlan,
 } from '../types'
@@ -27,6 +35,11 @@ export default function WritePanel({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<WriteApplyResult | null>(null)
+  const [undoBusy, setUndoBusy] = useState(false)
+  const [undoMessage, setUndoMessage] = useState('')
+  const [undone, setUndone] = useState(false)
+  const [auditOpen, setAuditOpen] = useState(false)
+  const [audit, setAudit] = useState<WriteAuditEntry[]>([])
   const expectedConfirmation = `${target.sheet}!${target.column}`
 
   async function toggle() {
@@ -47,8 +60,8 @@ export default function WritePanel({
       setCheck(value)
       setError(value.error || '')
       if (value.can_write) {
-        setStartRow(formulaRow)
-        setEndRow(formulaRow)
+        setStartRow(value.data_start_row || formulaRow)
+        setEndRow(value.data_end_row || formulaRow)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -107,6 +120,56 @@ export default function WritePanel({
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function undo() {
+    if (!plan || !result?.ok) return
+    setUndoBusy(true)
+    setUndoMessage('')
+    try {
+      const value = await undoWrite(plan.plan_id, plan.token, true)
+      if (value.ok) {
+        setUndone(true)
+        setUndoMessage('已撤销本次写入')
+      } else {
+        setUndoMessage(value.error || '撤销失败')
+      }
+    } catch (err) {
+      setUndoMessage(err instanceof Error ? err.message : String(err))
+    } finally {
+      setUndoBusy(false)
+    }
+  }
+
+  async function downloadBackup() {
+    if (!plan) return
+    try {
+      const value = await backupWrite(plan.plan_id, plan.token)
+      const blob = new Blob([JSON.stringify(value, null, 2)], {
+        type: 'application/json',
+      })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `write-backup-${plan.plan_id}.json`
+      anchor.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setUndoMessage(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  async function toggleAudit() {
+    if (auditOpen) {
+      setAuditOpen(false)
+      return
+    }
+    setAuditOpen(true)
+    try {
+      setAudit(await loadWriteAudit(20))
+    } catch (err) {
+      setUndoMessage(err instanceof Error ? err.message : String(err))
     }
   }
 
@@ -262,6 +325,52 @@ export default function WritePanel({
                 : `写入失败：${result.error || '未知错误'}${
                     result.rolled_back ? '（已尝试回滚）' : ''
                   }`}
+            </div>
+          ) : null}
+          {result?.ok ? (
+            <div className="write-after">
+              <div className="write-after-actions">
+                <button
+                  type="button"
+                  className="btn ghost btn-sm"
+                  onClick={undo}
+                  disabled={undoBusy || undone}
+                >
+                  {undone ? '已撤销' : undoBusy ? '撤销中…' : '撤销本次写入'}
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost btn-sm"
+                  onClick={downloadBackup}
+                >
+                  下载备份
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost btn-sm"
+                  onClick={toggleAudit}
+                >
+                  {auditOpen ? '收起审计' : '查看审计'}
+                </button>
+              </div>
+              {undoMessage ? (
+                <div className="write-muted">{undoMessage}</div>
+              ) : null}
+              {auditOpen ? (
+                <div className="write-audit">
+                  {audit.length ? (
+                    audit.map((entry, index) => (
+                      <div key={`${entry.plan_id}-${index}`}>
+                        {entry.at} · {entry.event} · {entry.sheet || ''}
+                        {entry.column ? `!${entry.column}` : ''}
+                        {entry.range ? ` · ${entry.range}` : ''}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="write-muted">暂无审计记录</div>
+                  )}
+                </div>
+              ) : null}
             </div>
           ) : null}
           {error && !result ? <div className="write-error">{error}</div> : null}

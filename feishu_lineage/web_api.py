@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import bridge, paths, pipeline, uploads, write
+from . import bridge, paths, pipeline, preview, uploads, write
 from .context import build_context
 from .validate import validate_request
 
@@ -83,7 +83,9 @@ class SheetListRequest(BaseModel):
 
 class SubmitRequest(BaseModel):
     formula: str = Field(min_length=1, max_length=4000)
+    rule_summary: str = Field(default="", max_length=4000)
     explanation: str = Field(default="", max_length=4000)
+    trials: list[dict] = Field(default_factory=list, max_length=5)
     assumptions: list[str] = Field(default_factory=list, max_length=30)
     warnings: list[str] = Field(default_factory=list, max_length=30)
 
@@ -106,6 +108,17 @@ class WriteApplyRequest(BaseModel):
     token: str = Field(min_length=1, max_length=200)
     confirmed: bool = False
     confirmation: str = Field(default="", max_length=200)
+
+
+class WriteUndoRequest(BaseModel):
+    plan_id: str = Field(min_length=1, max_length=100)
+    token: str = Field(min_length=1, max_length=200)
+    confirmed: bool = True
+
+
+class WriteBackupRequest(BaseModel):
+    plan_id: str = Field(min_length=1, max_length=100)
+    token: str = Field(min_length=1, max_length=200)
 
 
 def _check_feishu_url(url: str) -> None:
@@ -142,6 +155,15 @@ def list_sheets(req: SheetListRequest):
         return pipeline.list_sheets(req.url)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.get("/api/preview")
+def sheet_preview(sheet: str):
+    try:
+        analysis = pipeline.load_analysis()
+        return preview.classify_sheet(analysis, sheet)
+    except preview.PreviewError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @app.post("/api/analyze")
@@ -226,6 +248,8 @@ def submit_formula(request_id: str, req: SubmitRequest):
             req.explanation,
             req.assumptions,
             req.warnings,
+            req.rule_summary,
+            req.trials,
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
@@ -265,6 +289,27 @@ def write_apply(req: WriteApplyRequest):
         )
     except write.WriteError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.post("/api/write/undo", dependencies=[Depends(require_ui)])
+def write_undo(req: WriteUndoRequest):
+    try:
+        return write.undo_plan(req.plan_id, req.token, req.confirmed)
+    except write.WriteError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.post("/api/write/backup", dependencies=[Depends(require_ui)])
+def write_backup(req: WriteBackupRequest):
+    try:
+        return write.get_backup(req.plan_id, req.token)
+    except write.WriteError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.get("/api/write/audit")
+def write_audit(limit: int = 20):
+    return {"entries": write.read_audit(limit)}
 
 
 if DIST.exists():

@@ -4,9 +4,13 @@ import type {
   FormulaRequestCreated,
   FormulaRequestRecord,
   SheetListResponse,
+  SheetPreviewData,
   WriteApplyResult,
+  WriteAuditEntry,
+  WriteBackup,
   WriteCheck,
   WritePlan,
+  WriteUndoResult,
 } from './types'
 
 function detailText(detail: unknown): string | undefined {
@@ -51,6 +55,15 @@ export async function listSheets(url: string): Promise<SheetListResponse> {
     throw new Error(detailText(body.detail) || `获取 sheet 失败：${res.status}`)
   }
   return body as SheetListResponse
+}
+
+export async function loadPreview(sheet: string): Promise<SheetPreviewData> {
+  const res = await fetch(`/api/preview?sheet=${encodeURIComponent(sheet)}`)
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `加载预览失败：${res.status}`)
+  }
+  return body as SheetPreviewData
 }
 
 export async function analyzeSheet(
@@ -196,4 +209,47 @@ export async function uploadAttachment(file: File): Promise<{
     throw new Error(detailText(data.detail) || `上传失败：${res.status}`)
   }
   return data
+}
+
+
+export async function undoWrite(
+  planId: string,
+  token: string,
+  confirmed = true,
+): Promise<WriteUndoResult> {
+  const res = await fetch('/api/write/undo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan_id: planId, token, confirmed }),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `撤销失败：${res.status}`)
+  }
+  return body as WriteUndoResult
+}
+
+export async function backupWrite(
+  planId: string,
+  token: string,
+): Promise<WriteBackup> {
+  const res = await fetch('/api/write/backup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan_id: planId, token }),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `读取备份失败：${res.status}`)
+  }
+  return body as WriteBackup
+}
+
+export async function loadWriteAudit(limit = 20): Promise<WriteAuditEntry[]> {
+  const res = await fetch(`/api/write/audit?limit=${limit}`)
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `读取审计失败：${res.status}`)
+  }
+  return (body.entries || []) as WriteAuditEntry[]
 }

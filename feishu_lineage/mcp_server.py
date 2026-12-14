@@ -111,6 +111,8 @@ def submit_formula(
     explanation: str = "",
     assumptions: list[str] | None = None,
     warnings: list[str] | None = None,
+    rule_summary: str = "",
+    trials: list[dict] | None = None,
 ) -> dict:
     """Submit a formula for a UI request. The request is validated first."""
     return bridge.submit_formula(
@@ -119,6 +121,8 @@ def submit_formula(
         explanation,
         assumptions or [],
         warnings or [],
+        rule_summary,
+        trials or [],
     )
 
 
