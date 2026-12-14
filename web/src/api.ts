@@ -4,6 +4,9 @@ import type {
   FormulaRequestCreated,
   FormulaRequestRecord,
   SheetListResponse,
+  WriteApplyResult,
+  WriteCheck,
+  WritePlan,
 } from './types'
 
 function detailText(detail: unknown): string | undefined {
@@ -111,4 +114,86 @@ export async function submitFormula(
     throw new Error(detailText(body.detail) || `提交失败：${res.status}`)
   }
   return body
+}
+
+export async function checkWrite(target: {
+  sheet: string
+  column: string
+  name?: string
+}): Promise<WriteCheck> {
+  const res = await fetch('/api/write/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target }),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `检查写入失败：${res.status}`)
+  }
+  return body as WriteCheck
+}
+
+export async function planWrite(payload: {
+  target: { sheet: string; column: string; name?: string }
+  formula: string
+  formula_row: number
+  start_row: number
+  end_row: number
+  header?: string
+}): Promise<WritePlan> {
+  const res = await fetch('/api/write/plan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `生成写入计划失败：${res.status}`)
+  }
+  return body as WritePlan
+}
+
+export async function applyWrite(
+  planId: string,
+  token: string,
+  confirmed: boolean,
+  confirmation: string,
+): Promise<WriteApplyResult> {
+  const res = await fetch('/api/write/apply', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      plan_id: planId,
+      token,
+      confirmed,
+      confirmation,
+    }),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `写入失败：${res.status}`)
+  }
+  return body as WriteApplyResult
+}
+
+export async function uploadAttachment(file: File): Promise<{
+  id: string
+  kind: 'image' | 'file'
+  name: string
+  mime?: string
+  size?: number
+  path?: string
+  text?: string
+}> {
+  const body = new FormData()
+  body.append('file', file)
+  const res = await fetch('/api/uploads', {
+    method: 'POST',
+    body,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(data.detail) || `上传失败：${res.status}`)
+  }
+  return data
 }

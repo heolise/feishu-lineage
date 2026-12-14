@@ -18,8 +18,13 @@ try {
   await page.locator('button[title="订单!F 含税金额"]').click()
 
   // 目标：汇总!C 总金额
+  await page.waitForSelector('.target-chip')
+  while ((await page.locator('.target-chip-x').count()) > 0) {
+    await page.locator('.target-chip-x').first().click()
+  }
   await page.getByLabel('目标 sheet').selectOption('汇总')
   await page.getByLabel('目标列').fill('C')
+  await page.getByRole('button', { name: '添加目标' }).click()
   await page.waitForFunction(
     () =>
       document
@@ -87,7 +92,7 @@ try {
   })
 
   const formula = (await page.locator('.formula-box code').innerText()).trim()
-  const explanation = (await page.locator('.explain').innerText()).trim()
+  const explanation = (await page.locator('.rule-summary p').innerText()).trim()
   const chips = await page
     .locator('.intent-token > span')
     .allInnerTexts()

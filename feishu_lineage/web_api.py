@@ -5,16 +5,31 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import bridge, paths, pipeline
+from . import bridge, paths, pipeline, uploads, write
 from .context import build_context
 from .validate import validate_request
 
 DIST = Path(__file__).resolve().parent / "web"
+ALLOWED_UI_ORIGINS = {
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+}
+
+
+def require_ui(request: Request) -> None:
+    origin = request.headers.get("origin") or ""
+    if origin not in ALLOWED_UI_ORIGINS:
+        raise HTTPException(
+            status_code=403,
+            detail="写入接口只接受本地工作台页面请求",
+        )
 
 app = FastAPI(title="Feishu Lineage", version="0.1.0")
 app.add_middleware(
@@ -38,10 +53,22 @@ class FieldRef(BaseModel):
     name: Optional[str] = None
 
 
+class AttachmentRef(BaseModel):
+    id: Optional[str] = Field(default=None, max_length=100)
+    kind: str = Field(default="file", max_length=20)
+    name: str = Field(default="", max_length=200)
+    mime: Optional[str] = Field(default=None, max_length=200)
+    size: Optional[int] = Field(default=None, ge=0)
+    path: Optional[str] = Field(default=None, max_length=1000)
+    link: Optional[str] = Field(default=None, max_length=2000)
+    text: Optional[str] = Field(default=None, max_length=20000)
+
+
 class FormulaRequest(BaseModel):
     target: Target
     fields: list[FieldRef] = Field(default_factory=list, max_length=50)
     intent: str = Field(min_length=1, max_length=4000)
+    attachments: list[AttachmentRef] = Field(default_factory=list, max_length=5)
 
 
 class AnalyzeRequest(BaseModel):
@@ -59,6 +86,26 @@ class SubmitRequest(BaseModel):
     explanation: str = Field(default="", max_length=4000)
     assumptions: list[str] = Field(default_factory=list, max_length=30)
     warnings: list[str] = Field(default_factory=list, max_length=30)
+
+
+class WriteCheckRequest(BaseModel):
+    target: Target
+
+
+class WritePlanRequest(BaseModel):
+    target: Target
+    formula: str = Field(min_length=1, max_length=4000)
+    formula_row: int = Field(ge=1, le=1000000)
+    start_row: int = Field(ge=1, le=1000000)
+    end_row: int = Field(ge=1, le=1000000)
+    header: Optional[str] = Field(default=None, max_length=200)
+
+
+class WriteApplyRequest(BaseModel):
+    plan_id: str = Field(min_length=1, max_length=100)
+    token: str = Field(min_length=1, max_length=200)
+    confirmed: bool = False
+    confirmation: str = Field(default="", max_length=200)
 
 
 def _check_feishu_url(url: str) -> None:
@@ -109,6 +156,14 @@ def analyze(req: AnalyzeRequest):
     return {"ok": True, "analysis": data}
 
 
+@app.post("/api/uploads")
+async def upload_file(file: UploadFile = File(...)):
+    try:
+        return uploads.save_upload(file)
+    except uploads.UploadError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
 @app.post("/api/formula/requests")
 def create_formula_request(req: FormulaRequest):
     try:
@@ -128,6 +183,7 @@ def create_formula_request(req: FormulaRequest):
             payload["fields"],
             payload["intent"],
             analysis_path=paths.analysis_path(),
+            attachments=payload.get("attachments") or [],
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
@@ -173,6 +229,42 @@ def submit_formula(request_id: str, req: SubmitRequest):
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.post("/api/write/check", dependencies=[Depends(require_ui)])
+def write_check(req: WriteCheckRequest):
+    try:
+        analysis = pipeline.load_analysis()
+        return write.check_target(analysis, req.target.model_dump())
+    except write.WriteError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.post("/api/write/plan", dependencies=[Depends(require_ui)])
+def write_plan(req: WritePlanRequest):
+    try:
+        analysis = pipeline.load_analysis()
+        return write.build_plan(
+            analysis,
+            req.target.model_dump(),
+            req.formula,
+            req.formula_row,
+            req.start_row,
+            req.end_row,
+            req.header,
+        )
+    except write.WriteError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.post("/api/write/apply", dependencies=[Depends(require_ui)])
+def write_apply(req: WriteApplyRequest):
+    try:
+        return write.apply_plan(
+            req.plan_id, req.token, req.confirmed, req.confirmation
+        )
+    except write.WriteError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
 
 if DIST.exists():

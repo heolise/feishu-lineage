@@ -76,6 +76,17 @@ export interface FieldRef {
   role?: Role
 }
 
+export interface FormulaAttachment {
+  id?: string
+  kind: 'image' | 'file' | 'link'
+  name: string
+  mime?: string
+  size?: number
+  path?: string
+  link?: string
+  text?: string
+}
+
 export interface FormulaRequest {
   target: {
     sheet: string
@@ -85,6 +96,7 @@ export interface FormulaRequest {
   }
   fields: FieldRef[]
   intent: string
+  attachments?: FormulaAttachment[]
 }
 
 export interface FormulaResponse {
@@ -119,11 +131,62 @@ export interface FormulaRequestCreated {
   prompt: string
 }
 
+export interface WriteCheck {
+  ok: boolean
+  can_write: boolean
+  needs_header: boolean
+  error?: string | null
+  sheet: string
+  column: string
+  header: string
+  header_row: number
+  role: string
+  row_count: number
+}
+
+export interface WriteSample {
+  row: number
+  old_formula: string
+  old_value: string
+  new_formula: string
+}
+
+export interface WritePlan {
+  ok: boolean
+  plan_id: string
+  token: string
+  expires_at: number
+  target: { sheet: string; column: string; header: string }
+  range: { start_row: number; end_row: number; count: number }
+  header_row: number
+  needs_header: boolean
+  role: string
+  formula_row: number
+  formula_template: string
+  samples: WriteSample[]
+  warnings: string[]
+}
+
+export interface WriteApplyResult {
+  ok: boolean
+  plan_id: string
+  target?: { sheet: string; column: string; header: string }
+  range?: string
+  count?: number
+  formula_row?: number
+  header_created?: boolean
+  readback_ok?: boolean
+  rolled_back?: boolean
+  error?: string
+  mismatches?: unknown[]
+}
+
 export interface FormulaRequestRecord {
   id: string
   status: 'pending' | 'completed' | 'invalid'
   prompt?: string
   formula?: string
+  rule_summary?: string
   explanation?: string
   assumptions?: string[]
   warnings?: string[]

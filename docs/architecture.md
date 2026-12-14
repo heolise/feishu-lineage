@@ -36,6 +36,8 @@ feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
 | `feishu_lineage/validate.py` | 请求 + 公式校验 | 是 |
 | `feishu_lineage/context.py` | 目标列 schema + agent prompt | 是 |
 | `feishu_lineage/bridge.py` | UI ↔ agent 文件请求队列 | 是 |
+| `feishu_lineage/write.py` | 写回计划、token、备份/回读/回滚 | 是 |
+| `feishu_lineage/uploads.py` | 附件存储与文档文本提取 | 是 |
 | `feishu_lineage/paths.py` | `~/.feishu-lineage` 目录约定 | 是 |
 | `feishu_lineage/web/` | 构建后的前端（随 wheel 分发） | 否 |
 | `web/` | 前端源码（开发用 Vite） | 是 |
@@ -124,6 +126,6 @@ feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
 ## 6. 安全边界
 
 - UI/API 只监听 `127.0.0.1`，没有登录/多租户，不要暴露公网。
-- 不写回飞书；只生成/复制公式。
+- 写回只写用户确认的目标范围；源/混合列默认禁止。
 - 飞书权限使用 `lark-cli` user 身份；token 过期重新 `lark-cli auth login --domain sheets`。
 - 插件不持有 LLM API key；agent 生成公式时由调用方负责数据边界。

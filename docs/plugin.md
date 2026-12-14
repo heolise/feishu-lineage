@@ -132,7 +132,7 @@ UI 的“提交给 Agent”**不会调用 LLM**，而是：
   - `FEISHU_LINEAGE_ANALYSIS`
 - UI/API 只监听 `127.0.0.1`，没有登录/多租户；不要暴露公网。
 - 插件不持有 LLM API key；公式由调用方 agent 生成。
-- 飞书数据只经 `lark-cli` 读取；不写回飞书（当前阶段）。
+- 飞书数据经 `lark-cli` 读取；写回必须经过 UI 预览、用户确认，只写目标范围。
 
 ## 7. 分发前 TODO
 

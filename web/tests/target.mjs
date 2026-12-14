@@ -6,19 +6,26 @@ const browser = await launchBrowser()
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1100 } })
   await page.goto(BASE_URL, { waitUntil: 'networkidle' })
+  await page.waitForSelector('.target-chip')
+  while ((await page.locator('.target-chip-x').count()) > 0) {
+    await page.locator('.target-chip-x').first().click()
+  }
   await page.getByLabel('目标 sheet').selectOption('汇总')
 
   // 源数据列：允许，但必须提示会覆盖人工录入。
   await page.getByLabel('目标列').fill('A')
+  await page.getByRole('button', { name: '添加目标' }).click()
   await page.waitForSelector('.target-warning')
   const warning = (await page.locator('.target-warning').innerText()).trim()
   if (!warning.includes('会覆盖人工录入列')) {
     throw new Error(`unexpected target warning: ${warning}`)
   }
 
-  // 任意新列字母：允许，且不再提示覆盖。
-  await page.getByLabel('目标列').fill('Z')
+  // 移除源数据目标，换任意新列字母。
+  await page.locator('.target-chip-x').click()
   await page.waitForFunction(() => !document.querySelector('.target-warning'))
+  await page.getByLabel('目标列').fill('Z')
+  await page.getByRole('button', { name: '添加目标' }).click()
   await page.waitForFunction(() =>
     document.querySelector('.graph-target-pill')?.textContent?.includes('汇总!Z'),
   )

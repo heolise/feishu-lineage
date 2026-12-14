@@ -34,7 +34,9 @@ SHEET_REF_RE = re.compile(
     rf"(?:(?:'((?:[^']|'')+)')|([A-Za-z0-9_一-鿿][A-Za-z0-9_一-鿿.\- ]*?))"
     rf"\s*!\s*({REF_TOKEN})"
 )
-UNQUAL_REF_RE = re.compile(rf"(?<![A-Za-z0-9_$])({REF_TOKEN})(?![A-Za-z0-9_])")
+UNQUAL_REF_RE = re.compile(
+    rf"(?<![A-Za-z0-9_$'])({REF_TOKEN})(?![A-Za-z0-9_(])"
+)
 WHOLE_ROW_RE = re.compile(r"(?<![A-Za-z0-9_$])\d+:\d+(?![A-Za-z0-9_])")
 NAMED_RE = re.compile(
     r"(?<![A-Za-z0-9_$])(?![A-Za-z_][A-Za-z0-9_.]*\s*\()"
@@ -96,7 +98,9 @@ def normalize_formula(formula: str) -> str:
         else:
             part = part.replace("$", "")
             part = re.sub(
-                r"(?<![A-Za-z0-9_])([A-Za-z]{1,3})(\d+)", r"\1#", part
+                r"(?<![A-Za-z0-9_$'])([A-Za-z]{1,3})(\d+)(?![A-Za-z0-9_(!'])",
+                r"\1#",
+                part,
             )
             out.append(part)
     s = "".join(out)

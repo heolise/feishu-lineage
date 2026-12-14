@@ -14,21 +14,21 @@ function RecipeRow({
   color,
   lookup,
   selected,
-  activeTargetKey,
+  activeTargetKeys,
 }: {
   sheetTitle: string
   col: Column
   color: string
   lookup: Map<string, LookupEntry>
   selected: Set<string>
-  activeTargetKey: string
+  activeTargetKeys: Set<string>
 }) {
   const deps = col.dependencies || []
   const dynamic = (col.patterns || []).some((p) => p.dynamic)
   const pattern = (col.patterns || [])[0]
   const formula = pattern?.example_formula || pattern?.formula || ''
   const targetKey = `${sheetTitle}!${col.letter}`
-  const isTarget = targetKey === activeTargetKey
+  const isTarget = activeTargetKeys.has(targetKey)
 
   return (
     <div className="recipe-row">
@@ -107,13 +107,13 @@ function Lane({
   color,
   lookup,
   selected,
-  activeTargetKey,
+  activeTargetKeys,
 }: {
   sheet: Sheet
   color: string
   lookup: Map<string, LookupEntry>
   selected: Set<string>
-  activeTargetKey: string
+  activeTargetKeys: Set<string>
 }) {
   const cols = sheet.columns
     .filter((c) => c.role !== 'empty')
@@ -166,7 +166,7 @@ function Lane({
               color={color}
               lookup={lookup}
               selected={selected}
-              activeTargetKey={activeTargetKey}
+              activeTargetKeys={activeTargetKeys}
             />
           ))
         ) : (
@@ -180,11 +180,11 @@ function Lane({
 export default function RecipeLineage({
   analysis,
   selected,
-  activeTargetKey,
+  activeTargetKeys,
 }: {
   analysis: Analysis
   selected: Set<string>
-  activeTargetKey: string
+  activeTargetKeys: Set<string>
 }) {
   const orderedSheets = [...analysis.sheets].sort(
     (a, b) =>
@@ -245,7 +245,7 @@ export default function RecipeLineage({
           color={sheetColor(index)}
           lookup={lookup}
           selected={selected}
-          activeTargetKey={activeTargetKey}
+          activeTargetKeys={activeTargetKeys}
         />
       ))}
     </div>

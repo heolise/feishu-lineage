@@ -651,6 +651,279 @@ h1 span {
   line-height: 1.5;
 }
 
+.target-add-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.target-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.target-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 11.5px;
+}
+
+.target-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target-chip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.target-chip-x:hover {
+  background: #eef2f7;
+  color: var(--danger);
+}
+
+.agent-output-actions select {
+  flex: 1 1 220px;
+  width: auto;
+}
+
+.write-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.write-toggle {
+  align-self: flex-start;
+}
+
+.write-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.write-meta,
+.write-muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.write-new-header {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.write-new-header label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+  margin: 0;
+}
+
+.write-new-header input {
+  width: 100%;
+}
+
+.write-confirm-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  color: #57534e;
+  font-size: 12px;
+}
+
+.write-confirm-text input {
+  width: 100%;
+}
+
+.write-range {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.write-range label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 110px;
+  margin: 0;
+}
+
+.write-range input {
+  width: 100%;
+}
+
+.write-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.write-plan-summary {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.write-warnings {
+  color: #b45309;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.write-samples {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.write-sample {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 11.5px;
+}
+
+.write-sample-row {
+  min-width: 48px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.write-sample-old {
+  max-width: 180px;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.write-sample-arrow {
+  color: var(--muted);
+}
+
+.write-sample code {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.write-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.write-confirm input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.write-ok {
+  color: #047857;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.write-error {
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.batch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.batch-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.batch-card-target {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.batch-card-status {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.batch-card-status.pending {
+  background: #fff7ed;
+  color: #b45309;
+}
+
+.batch-card-status.completed {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.batch-card-status.invalid {
+  background: #fef2f2;
+  color: var(--danger);
+}
+
+.batch-card-pending {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 label {
   display: block;
   margin-bottom: 5px;
@@ -868,13 +1141,6 @@ textarea {
 
 .formula-box .btn.ghost:hover {
   background: rgba(246, 240, 228, 0.08);
-}
-
-.explain {
-  margin: 0;
-  color: #44403c;
-  font-size: 13.5px;
-  line-height: 1.7;
 }
 
 .notes {

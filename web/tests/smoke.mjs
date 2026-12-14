@@ -15,8 +15,13 @@ try {
 
   await page.locator('button[title="订单!C 金额"]').click()
   await page.locator('button[title="订单!D 税率"]').click()
+  await page.waitForSelector('.target-chip')
+  while ((await page.locator('.target-chip-x').count()) > 0) {
+    await page.locator('.target-chip-x').first().click()
+  }
   await page.getByLabel('目标 sheet').selectOption('订单')
   await page.getByLabel('目标列').fill('G')
+  await page.getByRole('button', { name: '添加目标' }).click()
   await page.locator('.intent-editor').evaluate((el) => {
     el.focus()
     const range = document.createRange()
@@ -56,7 +61,7 @@ try {
 
   await waitForFormulaResult(page)
   const formula = (await page.locator('.formula-box code').innerText()).trim()
-  const explanation = (await page.locator('.explain').innerText()).trim()
+  const explanation = (await page.locator('.rule-summary p').innerText()).trim()
   const selectedMarkers = await page
     .locator('.recipe-chip.selected, .recipe-target.selected')
     .count()

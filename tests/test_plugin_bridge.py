@@ -192,6 +192,26 @@ class WebApiBridgeTests(PluginFixture):
         ).json()
         self.assertTrue(request["target"]["is_new"])
 
+    def test_upload_endpoint_and_attachment_context(self):
+        client = TestClient(app)
+        uploaded = client.post(
+            "/api/uploads",
+            files={"file": ("rule.txt", b"rule: amount > 1000", "text/plain")},
+        )
+        self.assertEqual(uploaded.status_code, 200)
+        body = uploaded.json()
+        self.assertEqual(body["kind"], "file")
+        self.assertIn("amount > 1000", body["text"])
+        ctx = context.build_context(
+            ANALYSIS,
+            {"sheet": "汇总", "column": "C", "row": 2},
+            [],
+            "按规则写公式",
+            attachments=[body],
+        )
+        self.assertEqual(len(ctx["attachments"]), 1)
+        self.assertIn("amount > 1000", ctx["prompt"])
+
     def test_sheet_list_endpoint(self):
         client = TestClient(app)
         with patch(

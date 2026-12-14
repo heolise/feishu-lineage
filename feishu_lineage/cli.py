@@ -75,9 +75,18 @@ def cmd_mcp(args: argparse.Namespace) -> int:
 
 def cmd_context(args: argparse.Namespace) -> int:
     data = pipeline.load_analysis()
+    sheet = next(
+        (
+            item
+            for item in data.get("sheets") or []
+            if item.get("title") == args.sheet
+        ),
+        None,
+    )
+    row = args.row or (int((sheet or {}).get("header_row") or 1) + 1)
     context = build_context(
         data,
-        {"sheet": args.sheet, "column": args.column, "row": args.row},
+        {"sheet": args.sheet, "column": args.column, "row": row},
         [],
         args.intent,
         analysis_path=paths.analysis_path(),
@@ -170,7 +179,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("context", help="输出某目标列的 schema/公式上下文")
     p.add_argument("--sheet", required=True)
     p.add_argument("--column", required=True)
-    p.add_argument("--row", type=int, default=2)
+    p.add_argument("--row", type=int, default=None)
     p.add_argument("--intent", default="")
     p.set_defaults(func=cmd_context)
 

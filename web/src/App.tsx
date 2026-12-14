@@ -13,7 +13,7 @@ export default function App() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [error, setError] = useState('')
   const [selectedFields, setSelectedFields] = useState<FieldRef[]>([])
-  const [targetKey, setTargetKey] = useState('')
+  const [targetKeys, setTargetKeys] = useState<string[]>([])
   const workbenchRef = useRef<FormulaWorkbenchHandle>(null)
 
   useEffect(() => {
@@ -27,20 +27,33 @@ export default function App() {
     [selectedFields],
   )
 
-  const activeTarget = useMemo(() => {
-    if (!analysis || !targetKey) return null
-    const [sheetTitle, column] = targetKey.split('!')
-    if (!sheetTitle || !column) return null
-    const sheet = analysis.sheets.find((s) => s.title === sheetTitle)
-    if (!sheet) return null
-    const col = sheet.columns.find((c) => c.letter === column)
-    return {
-      sheet: sheet.title,
-      column,
-      name: col?.name || '',
-      isNew: !col,
-    }
-  }, [analysis, targetKey])
+  const activeTargets = useMemo(() => {
+    if (!analysis) return []
+    return targetKeys
+      .map((targetKey) => {
+        const [sheetTitle, column] = targetKey.split('!')
+        if (!sheetTitle || !column) return null
+        const sheet = analysis.sheets.find((s) => s.title === sheetTitle)
+        if (!sheet) return null
+        const col = sheet.columns.find((c) => c.letter === column)
+        return {
+          sheet: sheet.title,
+          column,
+          name: col?.name || '',
+          isNew: !col,
+        }
+      })
+      .filter(
+        (
+          target,
+        ): target is {
+          sheet: string
+          column: string
+          name: string
+          isNew: boolean
+        } => target !== null,
+      )
+  }, [analysis, targetKeys])
 
   const orderedSheets = useMemo(() => {
     if (!analysis) return []
@@ -59,7 +72,7 @@ export default function App() {
     setAnalysis(next)
     setError('')
     setSelectedFields([])
-    setTargetKey('')
+    setTargetKeys([])
   }
 
   function hasCross(from: string, to: string) {
@@ -123,7 +136,7 @@ export default function App() {
         </div>
 
         <div className="masthead-side">
-          <span className="stage-pill">阶段 2 · 本地运行</span>
+          <span className="stage-pill">阶段 3 · 本地运行</span>
         </div>
       </header>
 
@@ -205,12 +218,22 @@ export default function App() {
                 <div className="section-kicker">LINEAGE RECIPES</div>
                 <h2>血缘配方</h2>
               </div>
-              {activeTarget ? (
+              {activeTargets.length ? (
                 <div className="graph-target">
                   <span className="section-kicker">CURRENT TARGET</span>
-                  <span className="graph-target-pill">
-                    {activeTarget.sheet}!{activeTarget.column}
-                    {activeTarget.name ? ` ${activeTarget.name}` : ''}
+                  <span
+                    className="graph-target-pill"
+                    title={activeTargets
+                      .map((target) => `${target.sheet}!${target.column}`)
+                      .join('、')}
+                  >
+                    {activeTargets.length === 1
+                      ? `${activeTargets[0].sheet}!${activeTargets[0].column}${
+                          activeTargets[0].name
+                            ? ` ${activeTargets[0].name}`
+                            : ''
+                        }`
+                      : `${activeTargets.length} 个目标`}
                   </span>
                 </div>
               ) : null}
@@ -218,7 +241,7 @@ export default function App() {
             <RecipeLineage
               analysis={analysis}
               selected={selectedKeys}
-              activeTargetKey={targetKey}
+              activeTargetKeys={new Set(targetKeys)}
             />
           </section>
 
@@ -226,7 +249,7 @@ export default function App() {
             ref={workbenchRef}
             analysis={analysis}
             onFieldsChange={setSelectedFields}
-            onTargetChange={setTargetKey}
+            onTargetsChange={setTargetKeys}
           />
         </main>
       </div>

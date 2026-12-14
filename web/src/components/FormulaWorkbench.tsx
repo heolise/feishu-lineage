@@ -11,6 +11,7 @@ import {
   createFormulaRequest,
   getFormulaRequest,
   submitFormula,
+  uploadAttachment,
 } from '../api'
 import type {
   Analysis,
@@ -21,6 +22,7 @@ import type {
 } from '../types'
 import { ROLE_COLOR, ROLE_LABEL } from '../theme'
 import { serializeNode, tokenFor } from '../intent'
+import WritePanel from './WritePanel'
 
 type RuleAttachment = {
   id: string
@@ -30,6 +32,9 @@ type RuleAttachment = {
   size?: number
   url?: string
   link?: string
+  path?: string
+  text?: string
+  uploading?: boolean
 }
 
 const MAX_ATTACHMENTS = 5
@@ -47,6 +52,21 @@ const BLOCKED_EXTENSIONS = new Set([
   'htm',
 ])
 
+type FormulaTarget = {
+  sheet: string
+  column: string
+  name?: string
+  role?: Role
+}
+
+type BatchItem = {
+  id: string
+  target: FormulaTarget
+  formulaRow: number
+  status: 'pending' | 'completed' | 'invalid'
+  result?: FormulaResponse
+}
+
 export interface FormulaWorkbenchHandle {
   insertFieldToken: (field: FieldRef) => void
 }
@@ -56,10 +76,10 @@ const FormulaWorkbench = forwardRef<
   {
     analysis: Analysis
     onFieldsChange: (fields: FieldRef[]) => void
-    onTargetChange?: (key: string) => void
+    onTargetsChange?: (keys: string[]) => void
   }
 >(function FormulaWorkbench(
-  { analysis, onFieldsChange, onTargetChange },
+  { analysis, onFieldsChange, onTargetsChange },
   ref,
 ) {
   const sheets = useMemo(
@@ -90,14 +110,14 @@ const FormulaWorkbench = forwardRef<
 
   const [targetSheet, setTargetSheet] = useState('')
   const [targetColumn, setTargetColumn] = useState('')
+  const [targets, setTargets] = useState<FormulaTarget[]>([])
   const [row, setRow] = useState(2)
   const [intent, setIntent] = useState('')
   const [fields, setFields] = useState<FieldRef[]>([])
-  const [result, setResult] = useState<FormulaResponse | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [batch, setBatch] = useState<BatchItem[]>([])
+  const [submitting, setSubmitting] = useState(false)
   const [copied, setCopied] = useState('')
-  const [requestId, setRequestId] = useState('')
-  const [pendingPrompt, setPendingPrompt] = useState('')
+  const [manualId, setManualId] = useState('')
   const [manualOpen, setManualOpen] = useState(false)
   const [manualFormula, setManualFormula] = useState('')
   const [manualRule, setManualRule] = useState('')
@@ -113,55 +133,146 @@ const FormulaWorkbench = forwardRef<
 
   const editorRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const outputRef = useRef<HTMLDivElement>(null)
-  const resultRef = useRef<HTMLDivElement>(null)
   const savedRange = useRef<Range | null>(null)
   const attachmentsRef = useRef<RuleAttachment[]>([])
   attachmentsRef.current = attachments
+  const batchRef = useRef<BatchItem[]>([])
+  batchRef.current = batch
   const targetSheetRef = useRef<string | undefined>(undefined)
   const onFieldsChangeRef = useRef(onFieldsChange)
   onFieldsChangeRef.current = onFieldsChange
-  const onTargetChangeRef = useRef(onTargetChange)
-  onTargetChangeRef.current = onTargetChange
+  const onTargetsChangeRef = useRef(onTargetsChange)
+  onTargetsChangeRef.current = onTargetsChange
   const lastFieldsKey = useRef('')
 
   useEffect(() => {
-    if (sheets.some((sheet) => sheet.title === targetSheet)) return
     const preferred =
       options.find((o) => o.role === 'formula' || o.role === 'mixed') ||
       options[0]
-    if (preferred) {
-      setTargetSheet(preferred.sheet)
-      setTargetColumn(preferred.column)
+    if (!preferred) {
+      setTargets([])
+      return
     }
-  }, [options, sheets, targetSheet])
+    setTargetSheet(preferred.sheet)
+    setTargetColumn(preferred.column)
+    const preferredSheet = sheets.find(
+      (sheet) => sheet.title === preferred.sheet,
+    )
+    setRow((preferredSheet?.header_row || 1) + 1)
+    setTargets([
+      {
+        sheet: preferred.sheet,
+        column: preferred.column,
+        name: preferred.name,
+        role: preferred.role,
+      },
+    ])
+  }, [options])
 
   useEffect(() => {
-    if (targetSheet && targetColumn) {
-      onTargetChangeRef.current?.(`${targetSheet}!${targetColumn}`)
-    } else {
-      onTargetChangeRef.current?.('')
-    }
-  }, [targetSheet, targetColumn])
+    onTargetsChangeRef.current?.(
+      targets.map((target) => `${target.sheet}!${target.column}`),
+    )
+  }, [targets])
+
+  const hasPending = batch.some((item) => item.status === 'pending')
+  const pendingItems = batch.filter((item) => item.status === 'pending')
+  const hasUploading = attachments.some((item) => item.uploading)
+  const loading = submitting || hasPending || hasUploading
 
   useEffect(() => {
-    if (requestId && !result) {
-      outputRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-      })
+    if (manualId && pendingItems.some((item) => item.id === manualId)) {
+      return
     }
-  }, [requestId, result])
+    setManualId(pendingItems[0]?.id || '')
+  }, [batch, manualId, pendingItems])
 
   useEffect(() => {
-    if (result) {
+    if (!hasPending) return
+    let cancelled = false
+    const started = Date.now()
+    const timer = window.setInterval(async () => {
+      const pending = batchRef.current.filter(
+        (item) => item.status === 'pending' && item.id,
+      )
+      if (!pending.length) {
+        window.clearInterval(timer)
+        return
+      }
+
+      const updates = await Promise.all(
+        pending.map(async (item) => {
+          try {
+            const record = await getFormulaRequest(item.id)
+            return { id: item.id, record }
+          } catch {
+            return { id: item.id, record: null }
+          }
+        }),
+      )
+      if (cancelled) return
+
+      const timedOut = Date.now() - started > 180000
+      setBatch((prev) =>
+        prev.map((item) => {
+          const update = updates.find((x) => x.id === item.id)
+          if (!update) return item
+          const record = update.record
+          if (record?.status === 'completed') {
+            return {
+              ...item,
+              status: 'completed',
+              result: {
+                ok: true,
+                formula: record.formula,
+                rule_summary: record.rule_summary,
+                explanation: record.explanation,
+                assumptions: record.assumptions,
+                warnings: record.warnings,
+              },
+            }
+          }
+          if (record?.status === 'invalid') {
+            return {
+              ...item,
+              status: 'invalid',
+              result: {
+                ok: false,
+                error:
+                  (record.errors?.length
+                    ? record.errors.join('；')
+                    : record.error) || '公式校验失败',
+                formula: record.formula,
+                warnings: record.warnings,
+              },
+            }
+          }
+          if (timedOut) {
+            return {
+              ...item,
+              status: 'invalid',
+              result: {
+                ok: false,
+                error:
+                  '等待 Agent 超时。请确认 MCP server 已连接，或手动回写。',
+              },
+            }
+          }
+          return item
+        }),
+      )
+    }, 1000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [hasPending])
+
+  useEffect(() => {
+    if (batch.some((item) => item.status === 'completed')) {
       setAttachmentError('')
-      resultRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-      })
     }
-  }, [result])
+  }, [batch])
 
   useEffect(
     () => () => {
@@ -172,78 +283,49 @@ const FormulaWorkbench = forwardRef<
     [],
   )
 
-  useEffect(() => {
-    if (!requestId) return
-    let cancelled = false
-    const started = Date.now()
-    const timer = window.setInterval(async () => {
-      try {
-        const record = await getFormulaRequest(requestId)
-        if (cancelled) return
-        if (record.status === 'completed') {
-          setResult({
-            ok: true,
-            formula: record.formula,
-            explanation: record.explanation,
-            assumptions: record.assumptions,
-            warnings: record.warnings,
-            prompt: record.prompt || pendingPrompt,
-          })
-          setLoading(false)
-          window.clearInterval(timer)
-        } else if (record.status === 'invalid') {
-          setResult({
-            ok: false,
-            error:
-              (record.errors?.length
-                ? record.errors.join('；')
-                : record.error) || '公式校验失败',
-            formula: record.formula,
-            warnings: record.warnings,
-            prompt: record.prompt || pendingPrompt,
-          })
-          setLoading(false)
-          window.clearInterval(timer)
-        } else if (Date.now() - started > 180000) {
-          setResult({
-            ok: false,
-            error:
-              '等待 Agent 超时。请确认 MCP server 已连接，或复制请求手动处理。',
-            prompt: record.prompt || pendingPrompt,
-          })
-          setLoading(false)
-          window.clearInterval(timer)
-        }
-      } catch (err) {
-        if (cancelled) return
-        setResult({
-          ok: false,
-          error: err instanceof Error ? err.message : String(err),
-        })
-        setLoading(false)
-        window.clearInterval(timer)
-      }
-    }, 1000)
-    return () => {
-      cancelled = true
-      window.clearInterval(timer)
-    }
-  }, [requestId, pendingPrompt])
-
-  const targetKey =
-    targetSheet && targetColumn ? `${targetSheet}!${targetColumn}` : ''
-  const target = options.find((o) => o.key === targetKey)
-  const requestTarget =
-    targetSheet && targetColumn
-      ? {
-          sheet: targetSheet,
-          column: targetColumn,
-          name: target?.name,
-          row,
-        }
-      : null
-  const sourceTarget = target?.role === 'source'
   targetSheetRef.current = targetSheet || undefined
+  const targetLabel = (target: FormulaTarget) =>
+    `${target.sheet}!${target.column}${target.name ? ` ${target.name}` : ''}`
+  const sourceTargets = targets.some((target) => target.role === 'source')
+  const canAddTarget =
+    !!targetSheet &&
+    /^[A-Za-z]{1,3}$/.test(targetColumn) &&
+    !targets.some(
+      (target) =>
+        target.sheet === targetSheet && target.column === targetColumn,
+    )
+
+  function addTarget() {
+    const column = targetColumn.trim().toUpperCase()
+    if (!targetSheet || !/^[A-Za-z]{1,3}$/.test(column)) return
+    if (
+      targets.some(
+        (target) => target.sheet === targetSheet && target.column === column,
+      )
+    ) {
+      return
+    }
+    const option = options.find(
+      (item) => item.sheet === targetSheet && item.column === column,
+    )
+    setTargets((prev) => [
+      ...prev,
+      {
+        sheet: targetSheet,
+        column,
+        name: option?.name,
+        role: option?.role,
+      },
+    ])
+  }
+
+  function removeTarget(sheet: string, column: string) {
+    setTargets((prev) =>
+      prev.filter(
+        (target) => !(target.sheet === sheet && target.column === column),
+      ),
+    )
+  }
 
   function syncEditor() {
     const editor = editorRef.current
@@ -385,6 +467,40 @@ const FormulaWorkbench = forwardRef<
     rememberRange()
   }
 
+  async function uploadOne(
+    localId: string,
+    file: File,
+  ) {
+    try {
+      const uploaded = await uploadAttachment(file)
+      setAttachments((prev) =>
+        prev.map((item) =>
+          item.id === localId
+            ? {
+                ...item,
+                id: uploaded.id,
+                kind: uploaded.kind,
+                mime: uploaded.mime || item.mime,
+                size: uploaded.size || item.size,
+                path: uploaded.path,
+                text: uploaded.text,
+                uploading: false,
+              }
+            : item,
+        ),
+      )
+    } catch (err) {
+      setAttachments((prev) => {
+        const item = prev.find((entry) => entry.id === localId)
+        if (item?.url) URL.revokeObjectURL(item.url)
+        return prev.filter((entry) => entry.id !== localId)
+      })
+      setAttachmentError(
+        err instanceof Error ? err.message : String(err),
+      )
+    }
+  }
+
   function addFiles(files: File[]) {
     if (!files.length) return
     const room = MAX_ATTACHMENTS - attachments.length
@@ -393,7 +509,7 @@ const FormulaWorkbench = forwardRef<
       return
     }
 
-    const accepted: RuleAttachment[] = []
+    const accepted: { attachment: RuleAttachment; file: File }[] = []
     let error = ''
     for (const file of files.slice(0, room)) {
       const ext = (file.name.split('.').pop() || '').toLowerCase()
@@ -407,19 +523,29 @@ const FormulaWorkbench = forwardRef<
       }
       const isImage = IMAGE_TYPES.has(file.type)
       accepted.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        kind: isImage ? 'image' : 'file',
-        name: file.name,
-        mime: file.type || undefined,
-        size: file.size,
-        url: isImage ? URL.createObjectURL(file) : undefined,
+        file,
+        attachment: {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          kind: isImage ? 'image' : 'file',
+          name: file.name,
+          mime: file.type || undefined,
+          size: file.size,
+          url: isImage ? URL.createObjectURL(file) : undefined,
+          uploading: true,
+        },
       })
     }
 
     if (files.length > room) error = '最多 5 个附件'
     if (error) setAttachmentError(error)
     if (accepted.length) {
-      setAttachments((prev) => [...prev, ...accepted])
+      setAttachments((prev) => [
+        ...prev,
+        ...accepted.map((entry) => entry.attachment),
+      ])
+      accepted.forEach((entry) => {
+        void uploadOne(entry.attachment.id, entry.file)
+      })
     }
   }
 
@@ -511,9 +637,10 @@ const FormulaWorkbench = forwardRef<
       e.key === 'Enter' &&
       !e.shiftKey &&
       !e.nativeEvent.isComposing &&
-      requestTarget &&
+      targets.length > 0 &&
       intent.trim() &&
-      !loading
+      !loading &&
+      !hasUploading
     ) {
       e.preventDefault()
       void handleGenerate()
@@ -521,39 +648,85 @@ const FormulaWorkbench = forwardRef<
   }
 
   async function handleGenerate() {
-    if (!requestTarget || !intent.trim()) return
-    setLoading(true)
-    setResult(null)
+    if (!targets.length || !intent.trim() || submitting || hasUploading) {
+      return
+    }
+    setSubmitting(true)
     setCopied('')
     setAttachmentError('')
-    setPendingPrompt('')
-    setRequestId('')
+    setManualOpen(false)
+    setManualError('')
+    setManualFormula('')
+    setManualRule('')
+    setBatch([])
 
-    const req: FormulaRequest = {
-      target: requestTarget,
-      fields,
-      intent: intent.trim(),
-    }
+    const requestAttachments = attachments
+      .filter((item) => !item.uploading && (item.id || item.link))
+      .map((item) => ({
+        id: item.kind === 'link' ? undefined : item.id,
+        kind: item.kind,
+        name: item.name,
+        mime: item.mime,
+        size: item.size,
+        path: item.path,
+        link: item.link,
+        text: item.text,
+      }))
 
-    try {
-      const created = await createFormulaRequest(req)
-      setPendingPrompt(created.prompt || '')
-      setRequestId(created.id)
-    } catch (err) {
-      setResult({
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      })
-      setLoading(false)
-    }
+    const results = await Promise.allSettled(
+      targets.map(async (target) => ({
+        target,
+        created: await createFormulaRequest({
+          target: {
+            sheet: target.sheet,
+            column: target.column,
+            name: target.name,
+            row,
+          },
+          fields,
+          intent: intent.trim(),
+          attachments: requestAttachments,
+        }),
+      })),
+    )
+
+    const items: BatchItem[] = results.map((result, index) => {
+      const target = targets[index]
+      if (result.status === 'fulfilled') {
+        return {
+          id: result.value.created.id,
+          target,
+          formulaRow: row,
+          status: 'pending',
+        }
+      }
+      return {
+        id: `error-${Date.now()}-${index}`,
+        target,
+        formulaRow: row,
+        status: 'invalid',
+        result: {
+          ok: false,
+          error:
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason),
+        },
+      }
+    })
+    setBatch(items)
+    setSubmitting(false)
   }
 
   async function submitManual() {
-    if (!requestId || !manualFormula.trim()) return
+    const item = batch.find(
+      (entry) => entry.id === manualId && entry.status === 'pending',
+    )
+    if (!item || !manualFormula.trim()) return
     setManualBusy(true)
     setManualError('')
     try {
-      const res = (await submitFormula(requestId, {
+      const res = (await submitFormula(item.id, {
         formula: manualFormula.trim(),
         explanation: manualRule.trim() || '手动回写',
       })) as {
@@ -565,27 +738,36 @@ const FormulaWorkbench = forwardRef<
         errors?: string[]
         error?: string
       }
-      if (res.ok) {
-        setResult({
-          ok: true,
-          formula: res.formula,
-          explanation: res.explanation,
-          assumptions: res.assumptions,
-          warnings: res.warnings,
-        })
-        setManualOpen(false)
-      } else {
-        setResult({
-          ok: false,
-          error:
-            (res.errors?.length
-              ? res.errors.join('；')
-              : res.error) || '公式校验失败',
-          formula: res.formula,
-          warnings: res.warnings,
-        })
-      }
-      setLoading(false)
+      setBatch((prev) =>
+        prev.map((entry) =>
+          entry.id === item.id
+            ? {
+                ...entry,
+                status: res.ok ? 'completed' : 'invalid',
+                result: res.ok
+                  ? {
+                      ok: true,
+                      formula: res.formula,
+                      explanation: res.explanation,
+                      assumptions: res.assumptions,
+                      warnings: res.warnings,
+                    }
+                  : {
+                      ok: false,
+                      error:
+                        (res.errors?.length
+                          ? res.errors.join('；')
+                          : res.error) || '公式校验失败',
+                      formula: res.formula,
+                      warnings: res.warnings,
+                    },
+              }
+            : entry,
+        ),
+      )
+      setManualFormula('')
+      setManualRule('')
+      setManualOpen(false)
     } catch (err) {
       setManualError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -618,6 +800,8 @@ const FormulaWorkbench = forwardRef<
                 setTargetSheet(title)
                 const first = options.find((o) => o.sheet === title)
                 setTargetColumn(first?.column || '')
+                const sheet = sheets.find((item) => item.title === title)
+                setRow((sheet?.header_row || 1) + 1)
               }}
               aria-label="目标 sheet"
             >
@@ -666,119 +850,182 @@ const FormulaWorkbench = forwardRef<
             />
           </div>
         </div>
-        {sourceTarget ? (
+        <div className="target-add-row">
+          <button
+            type="button"
+            className="btn ghost btn-sm"
+            onClick={addTarget}
+            disabled={!canAddTarget}
+          >
+            添加目标
+          </button>
+        </div>
+        <div className="target-list">
+          {targets.map((target) => (
+            <span
+              className="target-chip"
+              key={`${target.sheet}!${target.column}`}
+              title={targetLabel(target)}
+            >
+              <span className="target-chip-name">{targetLabel(target)}</span>
+              <button
+                type="button"
+                className="target-chip-x"
+                onClick={() => removeTarget(target.sheet, target.column)}
+                aria-label={`移除目标 ${targetLabel(target)}`}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+        {sourceTargets ? (
           <p className="target-warning">会覆盖人工录入列</p>
         ) : null}
 
       </div>
 
       <div className="chat-thread">
-      {requestId && !result ? (
-        <div className="agent-output" ref={outputRef}>
-          <div className="agent-output-head">
-            <span className="agent-output-kicker">AGENT OUTPUT</span>
-            <span className="agent-output-status">等待回写</span>
-          </div>
-          <div className="agent-output-actions">
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => setManualOpen((value) => !value)}
-            >
-              {manualOpen ? '收起手动回写' : '手动粘贴公式'}
-            </button>
-          </div>
-          {manualOpen ? (
-            <div className="manual-submit">
-              <textarea
-                value={manualRule}
-                onChange={(e) => setManualRule(e.target.value)}
-                placeholder="粘贴规则总结"
-                aria-label="手动规则总结"
-              />
-              <textarea
-                value={manualFormula}
-                onChange={(e) => setManualFormula(e.target.value)}
-                placeholder="粘贴 Agent 返回的公式"
-                aria-label="手动粘贴公式"
-              />
-              {manualError ? (
-                <div className="manual-error">{manualError}</div>
-              ) : null}
-              <div>
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={submitManual}
-                  disabled={manualBusy || !manualFormula.trim()}
-                >
-                  {manualBusy ? '提交中…' : '显示结果'}
-                </button>
-              </div>
+        {pendingItems.length ? (
+          <div className="agent-output">
+            <div className="agent-output-head">
+              <span className="agent-output-kicker">AGENT OUTPUT</span>
+              <span className="agent-output-status">
+                {pendingItems.length} 个等待回写
+              </span>
             </div>
-          ) : null}
-        </div>
-      ) : null}
+            <div className="agent-output-actions">
+              <select
+                value={manualId}
+                onChange={(e) => setManualId(e.target.value)}
+                aria-label="选择回写目标"
+              >
+                {pendingItems.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {targetLabel(item.target)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setManualOpen((value) => !value)}
+              >
+                {manualOpen ? '收起手动回写' : '手动粘贴公式'}
+              </button>
+            </div>
+            {manualOpen ? (
+              <div className="manual-submit">
+                <textarea
+                  value={manualRule}
+                  onChange={(e) => setManualRule(e.target.value)}
+                  placeholder="粘贴规则总结"
+                  aria-label="手动规则总结"
+                />
+                <textarea
+                  value={manualFormula}
+                  onChange={(e) => setManualFormula(e.target.value)}
+                  placeholder="粘贴 Agent 返回的公式"
+                  aria-label="手动粘贴公式"
+                />
+                {manualError ? (
+                  <div className="manual-error">{manualError}</div>
+                ) : null}
+                <div>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={submitManual}
+                    disabled={manualBusy || !manualFormula.trim()}
+                  >
+                    {manualBusy ? '提交中…' : '显示结果'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
-      {result ? (
-        <div className="result" ref={resultRef}>
-          {result.ok ? (
-            <>
-              <div className="rule-summary">
-                <div className="section-kicker">RULE SUMMARY</div>
-                <p>
-                  {result.rule_summary ||
-                    result.explanation ||
-                    'Agent 未返回规则总结'}
-                </p>
-              </div>
-              <div className="formula-box">
-                <code>{result.formula}</code>
-                <button
-                  className="btn ghost"
-                  onClick={() => copy(result.formula, '公式已复制')}
-                >
-                  复制
-                </button>
-              </div>
-              {result.explanation ? (
-                <p className="explain">{result.explanation}</p>
-              ) : null}
-              {result.assumptions?.length ? (
-                <div className="notes">
-                  <strong>假设</strong>
-                  <ul>
-                    {result.assumptions.map((x, i) => (
-                      <li key={i}>{x}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {result.warnings?.length ? (
-                <div className="notes">
-                  <strong>注意</strong>
-                  <ul>
-                    {result.warnings.map((x, i) => (
-                      <li key={i}>{x}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <div className="error">
-              {result.error || '生成失败'}
-              {result.formula
-                ? `\n\n模型生成的公式：\n${result.formula}`
-                : ''}
-              {result.warnings?.length
-                ? `\n\n注意：\n${result.warnings.join('\n')}`
-                : ''}
-              {result.raw ? `\n\n原始返回：\n${result.raw}` : null}
+        {batch.map((item) => (
+          <div className="batch-card" key={item.id} data-request-id={item.id}>
+            <div className="batch-card-head">
+              <span className="batch-card-target">
+                {targetLabel(item.target)}
+              </span>
+              <span className={`batch-card-status ${item.status}`}>
+                {item.status === 'pending'
+                  ? '等待回写'
+                  : item.status === 'completed'
+                    ? '完成'
+                    : '校验失败'}
+              </span>
             </div>
-          )}
-        </div>
-      ) : null}
+            {item.result?.ok ? (
+              <>
+                <div className="rule-summary">
+                  <div className="section-kicker">RULE SUMMARY</div>
+                  <p>
+                    {item.result.rule_summary ||
+                      item.result.explanation ||
+                      'Agent 未返回规则总结'}
+                  </p>
+                </div>
+                {item.result.formula ? (
+                  <div className="formula-box">
+                    <code>{item.result.formula}</code>
+                    <button
+                      className="btn ghost"
+                      onClick={() =>
+                        copy(item.result?.formula, '公式已复制')
+                      }
+                    >
+                      复制
+                    </button>
+                  </div>
+                ) : null}
+                {item.result.assumptions?.length ? (
+                  <div className="notes">
+                    <strong>假设</strong>
+                    <ul>
+                      {item.result.assumptions.map((x, i) => (
+                        <li key={i}>{x}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {item.result.warnings?.length ? (
+                  <div className="notes">
+                    <strong>注意</strong>
+                    <ul>
+                      {item.result.warnings.map((x, i) => (
+                        <li key={i}>{x}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {item.result.formula ? (
+                  <WritePanel
+                    target={item.target}
+                    formula={item.result.formula}
+                    formulaRow={item.formulaRow}
+                  />
+                ) : null}
+              </>
+            ) : item.result ? (
+              <div className="error">
+                {item.result.error || '生成失败'}
+                {item.result.formula
+                  ? `\n\n模型生成的公式：\n${item.result.formula}`
+                  : ''}
+                {item.result.warnings?.length
+                  ? `\n\n注意：\n${item.result.warnings.join('\n')}`
+                  : ''}
+              </div>
+            ) : (
+              <div className="batch-card-pending">等待 Agent 回写…</div>
+            )}
+          </div>
+        ))}
       </div>
 
       <div
@@ -942,20 +1189,11 @@ const FormulaWorkbench = forwardRef<
           </div>
           <div className="composer-actions">
             {copied ? <span className="toast">{copied}</span> : null}
-            {pendingPrompt ? (
-              <button
-                type="button"
-                className="btn ghost composer-copy"
-                onClick={() => copy(pendingPrompt, '请求已复制')}
-              >
-                复制请求
-              </button>
-            ) : null}
             <button
               type="button"
               className="send-btn"
               onClick={handleGenerate}
-              disabled={loading || !intent.trim() || !requestTarget}
+              disabled={loading || !intent.trim() || targets.length === 0}
               aria-label="提交给 Agent"
               title="提交给 Agent"
             >

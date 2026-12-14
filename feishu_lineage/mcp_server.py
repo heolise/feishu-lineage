@@ -74,9 +74,14 @@ def get_column_context(sheet: str, column: str, intent: str = "") -> dict:
     Use this when the user wants a formula but is not driving the web UI.
     """
     data = pipeline.load_analysis()
+    target_sheet = next(
+        (item for item in data.get("sheets") or [] if item.get("title") == sheet),
+        None,
+    )
+    row = int((target_sheet or {}).get("header_row") or 1) + 1
     return build_context(
         data,
-        {"sheet": sheet, "column": column, "row": 2},
+        {"sheet": sheet, "column": column, "row": row},
         [],
         intent,
         analysis_path=paths.analysis_path(),
