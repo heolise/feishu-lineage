@@ -3,6 +3,7 @@ import type {
   FormulaRequest,
   FormulaRequestCreated,
   FormulaRequestRecord,
+  FreshnessResult,
   SheetListResponse,
   SheetPreviewData,
   WriteApplyResult,
@@ -43,6 +44,15 @@ export async function loadAnalysis(): Promise<Analysis> {
     )
   }
   return res.json()
+}
+
+export async function checkFreshness(): Promise<FreshnessResult> {
+  const res = await fetch('/api/analysis/freshness', { cache: 'no-store' })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `检查更新失败：${res.status}`)
+  }
+  return body as FreshnessResult
 }
 
 export async function listSheets(url: string): Promise<SheetListResponse> {

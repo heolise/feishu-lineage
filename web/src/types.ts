@@ -76,6 +76,25 @@ export interface FieldRef {
   role?: Role
 }
 
+export interface FreshnessIssue {
+  sheet: string
+  kind: string
+  detail: string
+}
+
+export interface FreshnessResult {
+  ok: boolean
+  generated_at?: string
+  age_seconds?: number | null
+  stale?: boolean
+  stale_after_seconds?: number
+  checked_at?: string
+  changed?: boolean
+  issues?: FreshnessIssue[]
+  warnings?: string[]
+  error?: string | null
+}
+
 export interface FormulaAttachment {
   id?: string
   kind: 'image' | 'file' | 'link'

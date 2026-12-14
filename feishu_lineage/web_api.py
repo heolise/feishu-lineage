@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import bridge, paths, pipeline, preview, uploads, write
+from . import bridge, freshness, paths, pipeline, preview, uploads, write
 from .context import build_context
 from .validate import validate_request
 
@@ -155,6 +155,15 @@ def list_sheets(req: SheetListRequest):
         return pipeline.list_sheets(req.url)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.get("/api/analysis/freshness")
+def analysis_freshness():
+    try:
+        analysis = pipeline.load_analysis()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return freshness.check(analysis)
 
 
 @app.get("/api/preview")

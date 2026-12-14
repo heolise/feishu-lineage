@@ -8,6 +8,7 @@ import FormulaWorkbench, {
   type FormulaWorkbenchHandle,
 } from './components/FormulaWorkbench'
 import AnalyzeBar from './components/AnalyzeBar'
+import FreshnessBar from './components/FreshnessBar'
 import WriteHistory from './components/WriteHistory'
 
 export default function App() {
@@ -148,6 +149,8 @@ export default function App() {
           <span className="stage-pill">阶段 3 · 本地运行</span>
         </div>
       </header>
+
+      <FreshnessBar analysis={analysis} onAnalyzed={handleAnalyzed} />
 
       <AnalyzeBar onAnalyzed={handleAnalyzed} />
 

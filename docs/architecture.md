@@ -38,6 +38,7 @@ feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
 | `feishu_lineage/bridge.py` | UI ↔ agent 文件请求队列 | 是 |
 | `feishu_lineage/write.py` | 写回计划、token、备份/回读/回滚 | 是 |
 | `feishu_lineage/uploads.py` | 附件存储与文档文本提取 | 是 |
+| `feishu_lineage/freshness.py` | 分析新鲜度：只读 sheet/表头对比当前表格 | 是 |
 | `feishu_lineage/paths.py` | `~/.feishu-lineage` 目录约定 | 是 |
 | `feishu_lineage/web/` | 构建后的前端（随 wheel 分发） | 否 |
 | `web/` | 前端源码（开发用 Vite） | 是 |

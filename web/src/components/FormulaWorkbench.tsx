@@ -176,6 +176,7 @@ const FormulaWorkbench = forwardRef<
   const [manualBusy, setManualBusy] = useState(false)
   const [manualError, setManualError] = useState('')
   const [attachments, setAttachments] = useState<RuleAttachment[]>([])
+  const [previewAttachment, setPreviewAttachment] = useState('')
   const [attachmentError, setAttachmentError] = useState('')
   const [dragging, setDragging] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -207,6 +208,7 @@ const FormulaWorkbench = forwardRef<
     setIntent('')
     setFields([])
     setAttachments([])
+    setPreviewAttachment('')
     setManualOpen(false)
     setManualError('')
     setManualFormula('')
@@ -457,11 +459,23 @@ const FormulaWorkbench = forwardRef<
   }
 
   function removeTarget(sheet: string, column: string) {
-    setTargets((prev) =>
-      prev.filter(
-        (target) => !(target.sheet === sheet && target.column === column),
-      ),
+    const next = targets.filter(
+      (target) => !(target.sheet === sheet && target.column === column),
     )
+    setTargets(next)
+
+    if (sheet === targetSheet && column === targetColumn) {
+      const fallback = next[0]
+      if (fallback) {
+        setTargetSheet(fallback.sheet)
+        setTargetColumn(fallback.column)
+        const data = sheets.find((item) => item.title === fallback.sheet)
+        setRow((data?.header_row || 1) + 1)
+      } else {
+        const data = sheets.find((item) => item.title === targetSheet)
+        setTargetColumn(data ? nextColumn(data) : '')
+      }
+    }
   }
 
   function syncEditor() {
@@ -690,6 +704,7 @@ const FormulaWorkbench = forwardRef<
     const item = attachments.find((entry) => entry.id === id)
     if (item?.url) URL.revokeObjectURL(item.url)
     setAttachments((prev) => prev.filter((entry) => entry.id !== id))
+    if (previewAttachment === id) setPreviewAttachment('')
     setAttachmentError('')
   }
 
@@ -919,6 +934,33 @@ const FormulaWorkbench = forwardRef<
     window.setTimeout(() => setCopied(''), 1600)
   }
 
+  function attachmentMeta(item: RuleAttachment): string {
+    if (item.kind === 'link') return '仅链接'
+    if (item.uploading) return '解析中…'
+    if (item.kind === 'image') return '图片'
+    if (item.text) {
+      return `${item.text.length} 字${item.text.length >= 20000 ? '（上限）' : ''}`
+    }
+    return '未提取文本'
+  }
+
+  function attachmentTitle(item: RuleAttachment): string {
+    if (item.kind === 'link') {
+      return '只传递链接，不读取链接里的文档内容'
+    }
+    if (item.uploading) return `${item.name}（正在解析）`
+    if (item.kind === 'image') {
+      return `${item.name}（图片会按本地路径交给 Agent 识别）`
+    }
+    if (item.text) {
+      return `${item.name}（已提取 ${item.text.length} 字，随请求发送给 Agent）`
+    }
+    return `${item.name}（这个格式没有提取到文本，只传递文件信息）`
+  }
+
+  const previewItem =
+    attachments.find((item) => item.id === previewAttachment) || null
+
   return (
     <section className="panel workbench">
       <div className="panel-head">
@@ -935,9 +977,8 @@ const FormulaWorkbench = forwardRef<
               onChange={(e) => {
                 const title = e.target.value
                 setTargetSheet(title)
-                const first = options.find((o) => o.sheet === title)
-                setTargetColumn(first?.column || '')
                 const sheet = sheets.find((item) => item.title === title)
+                setTargetColumn(sheet ? nextColumn(sheet) : '')
                 setRow((sheet?.header_row || 1) + 1)
               }}
               aria-label="目标 sheet"
@@ -1275,7 +1316,7 @@ const FormulaWorkbench = forwardRef<
               <div
                 className={`composer-attachment ${item.kind}`}
                 key={item.id}
-                title={item.name}
+                title={attachmentTitle(item)}
               >
                 {item.kind === 'image' && item.url ? (
                   <img src={item.url} alt={item.name} />
@@ -1289,6 +1330,20 @@ const FormulaWorkbench = forwardRef<
                   </span>
                 )}
                 <span className="attachment-name">{item.name}</span>
+                <span className="attachment-meta">{attachmentMeta(item)}</span>
+                {item.text ? (
+                  <button
+                    type="button"
+                    className="attachment-preview-btn"
+                    onClick={() =>
+                      setPreviewAttachment(
+                        previewAttachment === item.id ? '' : item.id,
+                      )
+                    }
+                  >
+                    {previewAttachment === item.id ? '收起' : '内容'}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="attachment-x"
@@ -1299,6 +1354,37 @@ const FormulaWorkbench = forwardRef<
                 </button>
               </div>
             ))}
+          </div>
+        ) : null}
+
+        {attachments.some((item) => item.kind === 'link') ? (
+          <p className="attachment-note">
+            飞书链接只作为 URL 传给 Agent，不会自动读取链接里的文档内容。
+          </p>
+        ) : null}
+
+        {previewItem?.text ? (
+          <div className="attachment-preview">
+            <div className="attachment-preview-head">
+              <strong>{previewItem.name}</strong>
+              <span>
+                {previewItem.text.length} 字 · 随请求发送给 Agent
+              </span>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setPreviewAttachment('')}
+              >
+                收起
+              </button>
+            </div>
+            <pre>
+              {previewItem.text.slice(0, 2000)}
+              {previewItem.text.length > 2000 ? '\n…' : ''}
+            </pre>
+            {previewItem.text.length > 2000 ? (
+              <p className="attachment-note">这里只预览前 2000 字。</p>
+            ) : null}
           </div>
         ) : null}
 
