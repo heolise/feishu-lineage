@@ -8,7 +8,6 @@ import type {
   SheetPreviewData,
   WriteApplyResult,
   WriteAuditEntry,
-  WriteBackup,
   WriteCheck,
   WriteHistoryItem,
   WritePlan,
@@ -238,22 +237,6 @@ export async function undoWrite(
     throw new Error(detailText(body.detail) || `撤销失败：${res.status}`)
   }
   return body as WriteUndoResult
-}
-
-export async function backupWrite(
-  planId: string,
-  token: string,
-): Promise<WriteBackup> {
-  const res = await fetch('/api/write/backup', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plan_id: planId, token }),
-  })
-  const body = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    throw new Error(detailText(body.detail) || `读取备份失败：${res.status}`)
-  }
-  return body as WriteBackup
 }
 
 export async function loadWriteAudit(limit = 20): Promise<WriteAuditEntry[]> {

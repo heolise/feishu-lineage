@@ -45,7 +45,6 @@ feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
 | `web/tests/` | UI smoke / insert / bridge / perf budget | 是 |
 | `tests/` | Python 回归：XSS、validator、parser | 是 |
 | `scripts/dev/` | seed 数据 + 原型脚本 | 是 |
-| `server/` | 早期本地原型（直接调 Claude CLI），已不是插件入口 | 是（legacy） |
 | `start_web.py` | 开发启动脚本（Vite/插件 UI） | 是 |
 | `docs/` | 插件、架构、API、测试、清理、决策 | 是 |
 | `dist/` | wheel 产物 | 否 |
@@ -121,7 +120,7 @@ feishu_lineage/analyze.py ──► ~/.feishu-lineage/analysis.json
 - 只依赖本机 `lark-cli`（user 登录）读飞书。
 - UI 的图表由浏览器渲染；插件运行时不依赖 Node/Edge。
 - 公式生成由调用方 agent 完成，插件不依赖 Claude CLI/API key。
-- Windows 上 `lark-cli` 是 `.cmd`，`fetch.py` 优先解析 npm 包内 `.exe`。
+- Windows 上 `lark-cli` 是 `.cmd`，`fetch.py` 通过 `cmd.exe /c` 调用（平台适配）。
 - 数据目录 `~/.feishu-lineage`；可用 `FEISHU_LINEAGE_HOME` / `FEISHU_LINEAGE_ANALYSIS` 覆盖。
 
 ## 6. 安全边界

@@ -43,7 +43,6 @@ export default function App() {
           sheet: sheet.title,
           column,
           name: col?.name || '',
-          isNew: !col,
         }
       })
       .filter(
@@ -53,7 +52,6 @@ export default function App() {
           sheet: string
           column: string
           name: string
-          isNew: boolean
         } => target !== null,
       )
   }, [analysis, targetKeys])

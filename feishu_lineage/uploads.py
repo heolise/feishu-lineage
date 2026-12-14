@@ -24,7 +24,6 @@ BLOCKED_EXTENSIONS = {
 }
 TEXT_EXTENSIONS = {"txt", "md", "csv", "json", "log"}
 IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
-DOC_EXTENSIONS = {"docx", "xlsx", "pptx"}
 
 
 class UploadError(Exception):

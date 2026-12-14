@@ -116,11 +116,6 @@ class WriteUndoRequest(BaseModel):
     confirmed: bool = True
 
 
-class WriteBackupRequest(BaseModel):
-    plan_id: str = Field(min_length=1, max_length=100)
-    token: str = Field(min_length=1, max_length=200)
-
-
 def _check_feishu_url(url: str) -> None:
     host = (urlparse(url).hostname or "").lower()
     if not (
@@ -229,11 +224,6 @@ def create_formula_request(req: FormulaRequest):
     }
 
 
-@app.get("/api/formula/requests")
-def list_formula_requests(status: str | None = None):
-    return {"requests": bridge.list_requests(status)}
-
-
 @app.get("/api/formula/requests/{request_id}")
 def get_formula_request(request_id: str):
     try:
@@ -304,14 +294,6 @@ def write_apply(req: WriteApplyRequest):
 def write_undo(req: WriteUndoRequest):
     try:
         return write.undo_plan(req.plan_id, req.token, req.confirmed)
-    except write.WriteError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
-
-
-@app.post("/api/write/backup", dependencies=[Depends(require_ui)])
-def write_backup(req: WriteBackupRequest):
-    try:
-        return write.get_backup(req.plan_id, req.token)
     except write.WriteError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 

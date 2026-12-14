@@ -1,5 +1,7 @@
 # AI 历史翻车模式分析
 
+> 历史记录（2026-12-11）。文中提到的 `server/`、`fetch_workbook.py`、`analyze_lineage.py` 等路径已在后续清理中删除，保留作事故复盘。
+
 范围：`git log`（baseline / cleanup / token UI / docs 四个提交）+ 本轮完整对话 + 当前代码。
 结论：AI 最容易翻车的不是算法本身，而是 **需求表示、跨系统契约、平台兼容、交互状态** 四类边界。
 

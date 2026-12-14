@@ -1,244 +1,109 @@
 # 仓库清理方案
 
-扫描日期：2026-12-11
-范围：`仓库根目录`（不含 `web/node_modules`、`web/dist` 的大文件内容）
+扫描日期：2026-12-14
+范围：`仓库根目录`（91 个 tracked 文件；不含 `web/node_modules`、`web/dist`、`work/` 运行产物）
+基线：Python 72 passed；`npm run build` 原本只跑 Vite、不检查类型；`npx tsc --noEmit` 曾有 5 个错误。
 
 ## 0. 结论
 
-仓库里有三类该清的东西：
+仓库里没有成块的注释代码（0 处）。主要问题是三层历史复制和散落的兼容兜底：
 
-1. **死代码**：旧的 React Flow 血缘图组件及其依赖、CSS、一次性对比脚本。**直接删除**。
-2. **试验产物**：`work/` 下 40+ 个截图、JSON、DOM dump、旧报告。**删除或归档**，只留当前运行数据。
-3. **兼容分支**：`cmd.exe /c`、`CLAUDE_CODE_GIT_BASH_PATH`、`document.execCommand`、lark-cli/claude/cli 的多重回退解析。**能重构的通过重构消除；属于 Windows/本机平台适配的保留并加注释**，不要假装它们不存在。
+1. **死代码 / 旧原型**：`server/`（直接调 Claude CLI 的旧架构）、一次性 prototype、前端未使用 API/导出/CSS。**直接删除**。
+2. **重复实现**：`.claude` skill 内的 `fetch_workbook.py`（与包字节相同）、`analyze_lineage.py`（已过期副本）。**统一到 `feishu_lineage` 包后再删**。
+3. **兼容补丁**：Windows `.cmd` 解析 3 份、lark-cli 输出多路猜测、`pipeline` 用子进程绕开重构、`locals().get(...)` 兜底。**先重构再删除**；真实平台适配保留并加注释。
 
-最大风险不是删文件，而是**升级 lark-cli / 换 CLI 后输出结构变化**。所以建议分 4 个阶段，每阶段都能回滚、能构建、能跑 UI smoke。
+原则：**删掉的代码不要再注释保留**，历史交给 git；兼容分支集中到一处并配测试。
 
 ---
 
-## 1. 直接删除（零业务影响）
+## 1. 直接删除（P0）
 
-### 1.1 前端死代码
-
-| # | 文件/位置 | 现状 | 处理 | 理由 |
-|---|---|---|---|---|
-| A1 | `web/src/components/LineageGraph.tsx` | 已被 `RecipeLineage.tsx` 完全替代，无任何 import | **删除整个文件** | 旧泳道 DAG 的实现，留着只会误导 |
-| A2 | `web/src/main.tsx:3` | `import '@xyflow/react/dist/style.css'` | **删除该行** | 只有旧图组件需要 |
-| A3 | `web/package.json` | `@xyflow/react`、`dagre`、`@types/dagre` | **删除三个依赖，重新 `npm install` 更新 lock** | 删掉 A1 后不再使用；前端包会从 ~160KB 再降 |
-| A4 | `web/src/styles.css` | `.sheet-legend`（130–137） | **删除** | 旧右上角小图例，已被 insight-bar 替代 |
-| A5 | `web/src/styles.css` | `.role-legend`（433–446）、`.edge-swatch`（448–453） | **删除** | 旧图例，已被 `.legend-lg` / `.legend-edge` 替代 |
-| A6 | `web/src/styles.css` | `.graph-canvas`（455–459） | **删除** | 旧 React Flow 画布 |
-| A7 | `web/src/styles.css` | `.react-flow__node-field` / `.react-flow__node-laneLabel`（461–472） | **删除** | 只有旧图组件使用 |
-| A8 | `web/src/styles.css` | `.field-node` 到 `.field-handle`（474–568） | **删除** | 旧图节点卡片 |
-| A9 | `web/src/styles.css` | `.sheet-pill`（517–526，已包含在 A8 范围） | **删除** | 旧图 sheet 药丸 |
-| A10 | `web/src/styles.css` | `.lane-label` 到 `.lane-label-count`（570–597） | **删除** | 旧泳道标签 |
-| A11 | `web/src/styles.css` | `.chips`（651–656）、`.chip`（658–668）、`.chip button`（670–678） | **删除** | 旧“已选字段” chips，已被输入框内 token 替代 |
-| A12 | `web/src/styles.css` | `.sheet-legend span, .palette-sheet-name`（139–144） | **改写为只保留 `.palette-sheet-name`** | 组合选择器里 `.palette-sheet-name` 仍在用，不能整段删 |
-
-> 注：A4–A12 删除后，用 `rg` 再确认为 0 引用；`web/src/components/RecipeLineage.tsx`、`FieldPalette.tsx`、`App.tsx` 的 class 不受影响。
-
-### 1.2 一次性脚本 / 临时文件
-
-| # | 文件 | 处理 | 理由 |
+| # | 位置 | 状态 | 处理 |
 |---|---|---|---|
-| B1 | `800`（根目录，452B） | **删除** | 某次 lark-cli `+write` 的 JSON 响应被误存成文件；不是源码 |
-| B2 | `feishu-login-qr.png` | **删除** | 一次性登录二维码 |
-| B3 | `server/__pycache__/` | **删除** | Python 字节码 |
-| B4 | `work/make_graph_view.py` | **删除** | 旧 Mermaid/HTML 报告的图抽取脚本，已随旧报告方案废弃 |
-| B5 | `web/shoot_compare.mjs` | **删除** | 只用于生成 `lineage_compare.html` 的对比截图，一次性 |
-| B6 | `web/test_formula2.mjs` | **删除或合并** | 和 `test_formula.mjs` 重复；保留一个参数化版本即可 |
+| A1 | `server/`（`app.py` / `formula.py` / `formula_validate.py` / `__init__.py`，477 行） | 已删除 | 无 import、不进 wheel，且旧 validator 会拒绝新列；相关文档已改到 `feishu_lineage` |
+| A2 | `.claude/skills/feishu-lineage/scripts/fetch_workbook.py` | 已删除 | 与 `feishu_lineage/fetch.py` 字节相同；SKILL.md 改走 `python -I -m feishu_lineage.fetch` |
+| A3 | `.claude/skills/feishu-lineage/examples/sample_fetched.json` | 已删除 | 0 引用 |
+| A4 | `scripts/dev/prototypes/validate_formula.py` | 已删除 | 已被 `feishu_lineage/validate.py` + `tests/test_formula_validate.py` 取代 |
+| A5 | `scripts/dev/prototypes/make_xss_fixture.py` | 已删除 | XSS 回归已在 `tests/test_render_report.py` 内联构造 |
+| A6 | `backupWrite()` + `POST /api/write/backup` + `WriteBackupRequest` / `WriteBackup` 类型 | 已删除 | UI 只用 `GET /api/write/backup/{id}`；`write.get_backup()` 保留给测试 |
+| A7 | `GET /api/formula/requests` | 已删除 | 无 UI/MCP/文档消费者；删除可减少无 Origin 保护的读接口 |
+| A8 | 前端小死件 | 已删除 | `FormulaRequest` 未使用 import；`role === 'new'` 死分支；`isNew` 字段；`LookupEntry.sheet/color` 及 `colorIndexOf`；`expectedConfirmation` 重复；`SHEET_COLORS` 取消 export；`.actions` / `.result` / `.composer-copy` / `.data-source-sheets` CSS |
+| A9 | Python 小死件 | 已删除 | `cli.py` 的 `import os`；`preview.py` 的 `Path`；`uploads.DOC_EXTENSIONS`；`fetch.py` / `analyze.py` 顶部过期 docstring |
 
-### 1.3 `work/` 试验产物
-
-`work/` 里大量文件是调试/截图/重复数据。建议只保留**当前运行数据**，其余删除或归档：
-
-| 类别 | 文件 | 处理 |
-|---|---|---|
-| 保留（当前 app 依赖） | `work/analysis.json`、`work/explanations.json` | **保留**；若要更干净，见 §4 迁移到 `data/demo/` |
-| 调试日志/DOM | `dom2.html`、`edge.err`、`edge2.err`、`web_dom.html`、`oracle_lineage.html` | 删除 |
-| 重复取数 | `fetched.json`、`value.json`、`formula.json`、`real_fetched.json`、`real_analysis.json`、`real_explanations.json`、`sample_analysis.json`、`sample_explanations.json` | 删除（可由 pipeline 重新生成） |
-| 测试请求 | `formula_req.json`、`formula_req_cross.json` | 删除，或移入 `web/tests/fixtures/` |
-| 旧报告/中间报告 | `report.html`、`report_dom.html`、`report_static.html`、`report_static.png`、`report_offline_check.png`、`report_check2.png`、`report_check3.png`、`report_clean.png`、`graph_view.html`、`real_report.html`、`real_report.png`、`real_graph.png`、`sample_report.html`、`sample_report.png` | 删除；如要留示例，只把 `sample_report.html` 移到 `docs/examples/` |
-| 过程截图 | `web_ui*.png`、`web_redesign*.png`、`web_recipe*.png`、`web_single_port.png`、`web_white.png`、`web_final.png`、`formula_input.png`、`formula_result.png`、`formula_test_input.png`、`formula_test_result.png`、`insert_test.png` | 只把最终 1–2 张复制到 `docs/screenshots/`，其余删除 |
-| 设计对比 | `lineage_compare.html`、`compare_1..7.png` | 归档到 `docs/design/lineage-comparison/`（保留方案 6 的图即可），或全部删除 |
-
-### 1.4 生成目录（不放进仓库）
-
-| 目录 | 处理 |
-|---|---|
-| `web/node_modules/` | 加 `.gitignore`，**不要删**（本地运行需要） |
-| `web/dist/` | 加 `.gitignore`；`python start_web.py` 会自动构建 |
-| `web/package-lock.json` | 保留（删依赖后重新生成） |
-
----
-
-## 2. 通过重构消除的兼容/重复代码
-
-这些不是“直接删”就能完事，**建议重构后再删**。按风险从低到高：
-
-### 2.1 低风险（独立小改）
+## 2. 通过重构消除的兼容/重复代码（P1/P2）
 
 | # | 位置 | 问题 | 重构方案 | 验证 |
 |---|---|---|---|---|
-| C1 | `web/src/components/FormulaWorkbench.tsx:241–249` | `document.execCommand('insertText')` 已废弃，是浏览器兼容补丁 | 改成 Range + `document.createTextNode` 插入纯文本，再 `syncEditor()` | `node web/test_insert.mjs`；粘贴多行文本 |
-| C2 | `App.tsx` / `FieldPalette.tsx` / `RecipeLineage.tsx` | 三处都按 `cross_sheet_edges.length` 排序 sheet，逻辑重复 | 抽 `web/src/lineage.ts` 的 `orderSheets(sheets)`，三处统一调用 | 构建 + UI smoke |
-| C3 | `web/src/components/FormulaWorkbench.tsx` | `tokenFor` / `serializeNode` / chip DOM 构造混在组件里 | 抽到 `web/src/intent.ts`（纯函数），组件只负责编辑/插入 | 单元测试或 `test_insert` |
-| C4 | `server/formula.py:193–194,204` | `--disable-slash-commands`、`--no-session-persistence`、`cwd=tempfile.gettempdir()` 是“减少上下文/session 副作用”的补丁 | 抽出 `server/claude_cli.py`，集中管理命令、env、flags；用注释说明每个 flag 的目的；逐项测试能否去掉 | 直接调 `generate_formula` 与 API |
-| C5 | `start_web.py:29–33` | `npm_prefix()` 用 `cmd.exe /c` 跑 `.cmd` | 只在 `npm install` 使用；构建/开发已经用 `node vite.js`，不受影响。抽 `run_npm()` 并注释；或要求先 `npm install`，脚本不再自动装 | `python start_web.py --dev` |
+| B1 | `fetch.py:38-43`、`seed_test_sheet.py:29-45`、`start_web.py:30-34`、`cli.py:134-149` | `.cmd` 解析 3 份 + `shell=True` 绕过 | 新建 `feishu_lineage/proc.py` 统一 `resolve_command(name)`；优先真实 `.exe`、其次 `which`、最后 `cmd /c`；全部调用它 | Windows 上 `doctor`、取数、写回 |
+| B2 | `pipeline.py:14-24` | `_run_module` 用子进程跑同包模块，只为绕开 argparse | 拆出 `fetch_workbook()` / `analyze_fetched()`，`analyze_url` 直接调用，删 `_run_module` | `pytest` + 真实分析 |
+| B3 | `fetch.py:70-78,123-172` | `deep_find` + snake/camel 多形状兜底，均为未测试猜测 | 固定 lark-cli 支持版本；把真实 `+info`/`+read` 响应存 fixture；严格解析，失败报明确错误 | 新 fixture 测试 |
+| B4 | `.claude/skills/.../analyze_lineage.py` | 与 `feishu_lineage/analyze.py` 已分叉；`test_parser_edge.py` 测的是副本 | 测试先改 import 到 `feishu_lineage.analyze`；更新 SKILL/docs 后删除副本 | `pytest tests/test_parser_edge.py` |
+| B5 | `write.py:501` | `locals().get("mismatches", [])` 兜底 | 在 `try` 前初始化 `mismatches`，直接引用 | `tests/test_write.py` |
+| B6 | `uploads.py:79` | 提取失败 `except Exception: return ""`，伪装成“无文本” | 返回 `text_error`，UI 显示解析失败原因 | 上传损坏文件用例 |
+| B7 | `start_web.py:47-61` | 生产分支重复 `feishu-lineage ui`，启动时改写 tracked 的 `feishu_lineage/web` | 只保留 `--dev`；构建/同步移到独立脚本；生产用 `feishu-lineage ui` | `--dev` + `feishu-lineage ui` |
+| B8 | `context.py` / `write.py` / `preview.py` / `cli.py` / `mcp_server.py` / `freshness.py` | sheet/列查找、列字母转换各 4–5 份 | 抽公共 `find_sheet` / `find_column` / 字母转换（约定 0/1-based） | 全量 pytest |
+| B9 | 前端 4 处 sheet 排序、2 处 `hasCross`、约 18 处 `sheet!column` | 逻辑重复 | 新增 `web/src/lineage.ts`：`orderSheets` / `hasCross` / `fieldKey` | `tsc` + UI smoke |
+| B10 | `web/tsconfig.json`、`web/package.json` | build 不跑类型检查 | **已完成**：先修 `WritePanel` 的 `plan` 空值与死分支；添加 `typecheck` 脚本并让 `build` 先跑 `tsc --noEmit` | `npm run build` |
+| B11 | `FormulaWorkbench.tsx`、`types.ts` | `FormulaTarget` ≈ `FieldRef`、`RuleAttachment` ≈ `FormulaAttachment`、write target 形状重复 | 复用/扩展已有类型；内部类型取消 export | `tsc` |
+| B12 | `web/src/api.ts` | 16 个 wrapper 重复 fetch/错误处理 | 抽 `requestJson()` | `tsc` + unit |
+| B13 | `.claude/skills/.../render_report.py` | 唯一的 HTML 导出实现不在包内 | 可选：迁移到 `feishu_lineage/report.py` + `feishu-lineage report`，再删 skill 副本 | 报告 XSS 测试 |
 
-### 2.2 中风险（需要真实环境验证）
+## 3. 保留 + 加注释（真实适配，不要删）
 
-| # | 位置 | 问题 | 重构方案 | 验证 |
-|---|---|---|---|---|
-| C6 | `fetch_workbook.py:38–44` | `_cli_prefix()` 对 Windows `.cmd` 走 `cmd.exe /c`；和 `seed_test_sheet.py` 的 `.exe` 解析重复 | 统一成 `resolve_lark_cli()`：优先 npm 包内 `node_modules/@larksuite/cli/bin/lark-cli.exe`，其次 `shutil.which("lark-cli")`；只有落到 `.cmd` 才 `cmd /c`。抽到 `scripts/lib/cli.py` 或复制一份并注注释 | 空表/真实表各读一次 |
-| C7 | `fetch_workbook.py:135–170` | `parse_info()` 用 `deep_find` + 多条路径兼容不同 lark-cli 输出 | 固定 lark-cli 版本（当前 1.0.42，目标 1.0.100），只按 `data.sheets.sheets` / `data.spreadsheet.spreadsheet` 解析；删掉 `deep_find` 的兜底 | `+info` 真实响应 + 构建 |
-| C8 | `fetch_workbook.py:123–133` | `extract_values()` 用 `deep_find` 兜底 | 固定 `data.valueRange.values`；找不到就报错，不猜 | 同上 |
-| C9 | `server/formula.py:162–174` | `_claude_command()` 先 `node cli.js`，再 `.cmd` 回退 | 只保留 `node + @anthropic-ai/claude-code/cli.js`；找不到就抛明确错误（提示安装/路径），删掉 `cmd /c` 分支 | 直接调 API |
-| C10 | `server/formula.py:179–180` | `CLAUDE_CODE_GIT_BASH_PATH` 是 Claude Code on Windows 的平台要求 | **保留**，但抽到 `server/claude_cli.py`，加注释 + README 说明；不要当临时补丁删掉 | Windows 本机 |
-| C11 | `render_report.py:27–101` | 渲染器里混了“找 Edge/Chrome、dump DOM、去 CDN、嵌入 SVG” | 拆成 `render_report.py`（纯 HTML）+ `static_render.py`（可选离线预渲染）；保留 `--no-static` 作为逃生口；`templates/vendor/mermaid.min.js` 保留并加版本/许可证说明 | 生成离线 HTML，断网截图 |
-
-### 2.3 大重构（可选，但能真正消灭兼容代码）
-
-| # | 位置 | 问题 | 方案 | 风险 |
-|---|---|---|---|---|
-| C12 | `fetch_workbook.py` 整体 | 自己拼 `+info`/`+read`、合并 Formula/Value 两个网格、兼容输出结构 | 升级 lark-cli 到 1.0.100，使用官方 `lark-sheets` skill 的 `+workbook-info` / `+cells-get --include value,formula` / `+table-get`；删掉 `combine_grids`、`extract_values`、`parse_info` 的大部分代码 | 中高：输出结构、权限、旧版本兼容都要重测 |
-| C13 | `work/seed_test_sheet.py` | 写死 spreadsheet token / sheet id，一次性 | 移到 `scripts/dev/seed_test_sheet.py`，改成 argparse（`--spreadsheet-token`、`--orders-sheet-id`、`--summary-sheet-id`），文档写进 `docs/testing.md` | 低 |
-| C14 | `web/smoke.mjs` / `test_insert.mjs` / `test_formula.mjs` | 每个脚本重复 Edge 路径、BASE_URL、启动逻辑 | 移到 `web/tests/`，抽 `helpers.mjs`；用 `EDGE_PATH`/`BASE_URL` 环境变量；合并重复的 formula 测试 | 低 |
-| C15 | `web/src/types.ts` | 为完整 analysis schema 定义了很多 app 不用的字段 | 拆成 `types/api.ts`（服务端契约）和 `types/ui.ts`（组件实际使用），或保留并注释“API schema” | 低 |
-
----
-
-## 3. 保留 + 注释（不是垃圾，别误删）
-
-| 位置 | 为什么保留 | 要加什么 |
+| 位置 | 原因 | 注释要点 |
 |---|---|---|
-| `server/formula.py` 的 `CLAUDE_CODE_GIT_BASH_PATH` | Claude Code on Windows 必须能找到 Git Bash | 注释 + `docs/architecture.md` 说明 |
-| `start_web.py` 的 `cmd.exe /c npm` | Windows npm 是 `.cmd`，`subprocess` 不能直接执行 | 注释“仅 npm install 用；构建/开发走 node vite.js” |
-| `render_report.py` 的 Edge/Chrome 查找 | 离线 HTML 预渲染是功能，不是临时补丁 | 注释 + `docs/architecture.md` |
-| `templates/vendor/mermaid.min.js`（3.5MB） | 离线 HTML 必须自带 Mermaid | 加 `vendor/README.md`：版本、来源、许可证；不要每次重新下载 |
-| `server/app.py` 的 CORS `127.0.0.1:5173` | 本地开发需要 | 注释“仅本地开发；不要暴露公网” |
-| `work/analysis.json` / `explanations.json` | 当前 demo 运行数据 | 如果迁移到 `data/demo/`，见 §4；否则加 `.gitignore` 例外 |
-| `grill-me-sessions/...` | 设计决策记录 | 移到 `docs/planning/`，不要当垃圾删 |
+| B1 统一后的 `resolve_command` | Windows 上 `lark-cli` / `npm` 是 `.cmd` | 平台适配，优先 `.exe` 避免 cmd 改写 JSON |
+| `combine_grids` / Formula+Value 双读 | lark-cli 没有一次返回 value+formula 的接口 | API 限制，不是兼容补丁 |
+| `render_report.py` 的 Edge/Chrome 查找 + `templates/vendor/mermaid.min.js` | 离线 HTML 报告功能 | 版本/来源/许可证；预渲染是功能 |
+| `start_web.py --dev` | Vite 5173 + 后端 8000 开发流 | 仅开发；生产用 `feishu-lineage ui` |
+| `ALLOWED_UI_ORIGINS` / localhost CORS | 写接口安全边界 | 仅本机 UI，不要为公网放开 |
+| MCP tools / FastAPI routes | 装饰器/路由动态注册，grep 看似无引用 | 不要按文本引用数删除 |
+| `work/analysis.json` 与 `tests/fixtures/analysis.json` | 前者是可变动 demo，后者是稳定 fixture | 故意两份 |
+| `start_web.py` 的 `import feishu_lineage` | 安装探测 | 保留 `# noqa: F401` |
+| `.claude/.../render_report.py` | B13 完成前是唯一 HTML 导出 | 保留 |
+| `docs/reviews/`、`docs/planning/` | 历史复盘/决策 | 已加 historical 标注 |
 
----
-
-## 4. 文档整理
-
-建议结构：
-
-```text
-README.md                         # 项目总览 + 快速开始 + 文档索引
-docs/
-  architecture.md                 # 数据流、web 架构、API、目录职责
-  feishu-api-notes.md             # lark-cli 认证、公式写入类型、IMPORTRANGE/INDIRECT 限制
-  testing.md                      # 如何造测试表、跑 UI 测试、截图
-  cleanup-plan.md                 # 本文件
-  planning/                       # grill-me 决策记录
-  design/                         # 可选：lineage_compare.html + 选定方案截图
-  screenshots/                    # 只放最终 1-2 张截图
-scripts/
-  dev/seed_test_sheet.py          # 参数化的测试数据写入脚本
-web/tests/                        # smoke / insert / formula 测试
-```
-
-`README.md` 需要改掉的过期说法：
-
-- “每次都要导出 HTML”仍成立（skill 侧），但**网页是主形态**，HTML 是导出物。
-- “字段按钮点一下加入公式草稿”已过时 → “在意图输入框光标处插入彩色 token，× 可移除”。
-- “好看的血缘图”已过时 → “列级配方流水线（sheet lane + 一行一个目标列）”。
-- 明确写出 `python start_web.py`、`--dev`、`--rebuild`。
-- 明确 `work/` 是运行产物、`data/demo/`（若迁移）是 demo 数据。
-
-`.gitignore` 建议：
-
-```gitignore
-web/node_modules/
-web/dist/
-__pycache__/
-*.pyc
-.env
-feishu-login-qr.png
-work/*
-!work/analysis.json
-!work/explanations.json
-```
-
-如果采用 `data/demo/`：
-
-```gitignore
-work/
-data/demo/*
-!data/demo/analysis.json
-!data/demo/explanations.json
-```
-
----
-
-## 5. 执行顺序（建议）
-
-### Phase 0：安全网
-- `git init`（当前不是 git 仓库）或打 zip 备份。
-- 先写 `.gitignore`，确认 `node_modules`/`dist`/`work` 不会进版本库。
-- 跑一次 `npm run build` + UI smoke，记录基线。
-
-### Phase 1：零风险删除（A 类 + 1.2）
-- 删 `LineageGraph.tsx`、React Flow CSS import、3 个依赖、A4–A12 的 CSS。
-- 删 `800`、`feishu-login-qr.png`、`server/__pycache__`、`work/make_graph_view.py`、`web/shoot_compare.mjs`、`web/test_formula2.mjs`。
-- 重新 `npm install` / `npm run build`；跑 `web/smoke.mjs`。
-- 预期：页面无变化，包体积下降。
-
-### Phase 2：清理试验产物 + 迁移测试脚本
-- 按 §1.3 清 `work/`，只留 `analysis.json`/`explanations.json`，最终截图复制到 `docs/screenshots/`。
-- 把 `seed_test_sheet.py` 移到 `scripts/dev/` 并参数化。
-- 把 `smoke.mjs`/`test_insert.mjs`/`test_formula.mjs` 移到 `web/tests/`，抽 `helpers.mjs`。
-- 更新 README / docs。
-- 验证：`python start_web.py`，页面加载当前 `analysis.json`。
-
-### Phase 3：低/中风险重构
-- C1 `execCommand` → Range。
-- C2 抽 `orderSheets`。
-- C4/C9/C10 抽 `server/claude_cli.py`，去掉 `.cmd` 回退，保留 Git Bash env 并注释。
-- C6 `resolve_lark_cli` 统一。
-- C7/C8 固定 lark-cli 输出结构（或先只加注释，等在 1.0.100 上验证）。
-- C11 拆 `static_render.py`。
-- 每步跑 build + API/UI smoke。
-
-### Phase 4：可选的大重构
-- 升级 lark-cli 1.0.100 + 官方 `lark-sheets` skill。
-- 用 `+workbook-info` / `+cells-get` 替代自定义 `+info`/`+read` 合并逻辑，删掉最多兼容代码。
-- 单独分支/阶段验证，不和 Phase 1/2 混在一起。
-
----
-
-## 6. 验收清单
-
-- [ ] `web` 构建通过，页面正常加载 `work/analysis.json`。
-- [ ] 左侧字段点击 → 输入框彩色 token 插入到光标处。
-- [ ] token × 可删除，左侧按钮和配方高亮同步。
-- [ ] 生成公式接口正常（真实 CLI），公式无 `#` 占位符。
-- [ ] `start_web.py` 生产模式/`--dev` 都能启动。
-- [ ] `rg` 确认已删 CSS/组件/依赖 0 引用。
-- [ ] `work/` 只剩运行数据；`docs/` 结构完整；`.gitignore` 生效。
-
----
-
-## 7. 执行状态（2026-12-11）
+## 4. 执行顺序
 
 - **Phase 0：完成**
-  - 已 `git init` 并提交 baseline。
-  - 仓库外备份：`../飞书数据插件-backup-20261211.tar.gz`（8.7MB）。
+  - 修 `WritePanel` 的 `plan` 空值判断与 `FormulaWorkbench` 的 `role === 'new'` 死分支，`tsc --noEmit` 已通过。
+  - `web/package.json` 增加 `typecheck`；`build` 现在先跑 `tsc --noEmit`。
 - **Phase 1：完成**
-  - 删除 `web/src/components/LineageGraph.tsx`、React Flow CSS import、`@xyflow/react` / `dagre` / `@types/dagre`。
-  - 删除旧图/图例/chips 死 CSS（前端 CSS 从 ~32.7KB 降到 ~14KB）。
-  - 删除根目录 `800`、`feishu-login-qr.png`、`server/__pycache__`、`web/shoot_compare.mjs`、`web/test_formula2.mjs`、`work/make_graph_view.py`。
-  - `npm install` + `npm run build` + UI smoke 通过。
-- **Phase 2：完成**
-  - `work/` 只保留 `analysis.json` / `explanations.json`；测试截图在 `work/test-artifacts/`（已 gitignore）；其余 40+ 过程产物已删。
-  - 测试移到 `web/tests/`（`smoke.mjs` / `insert.mjs` / `formula.mjs` + `helpers.mjs`）。
-  - seed 脚本移到 `scripts/dev/seed_test_sheet.py`，改为 `--spreadsheet-token` / `--orders-sheet-id` / `--summary-sheet-id` 参数。
-  - 文档更新：README、architecture、testing、API notes；截图移到 `docs/screenshots/`。
-- **Phase 3：部分完成**
-  - 已完成：`execCommand` → Range；公式 validator（`server/formula_validate.py`）；parser 整行/命名区域 warning；API 输入校验；Vitest 纯函数单测；性能预算 `web/tests/perf-budget.mjs`；XSS 修复与回归测试。
-  - 待做：`server/claude_cli.py`、`resolve_lark_cli()`、固定 lark-cli 输出解析、拆 `static_render.py`。
-- **Phase 4：待做（可选）**
-  - 升级 lark-cli 1.0.100 + 官方 lark-sheets skill，替换自定义取数/解析。
+  - 删除 A1–A5；同步更新 `README.md`、`docs/architecture.md`、`docs/testing.md`、`docs/feishu-api-notes.md`、`SKILL.md`。
+  - `docs/reviews/`、`docs/planning/` 加 historical 标注。
+- **Phase 2：完成** — A6–A9 前端/API/Python 死件 + 死 CSS；另修复 freshness 对 `analyze` 生成的空列占位名 `列X` 误报表头被删除。`tsc`（含 unused 检查）、unit、build、UI smoke 均通过。
+- **Phase 3：待做** — B1–B4 兼容重构（B3 单独分支，先抓真实 fixture）；pytest + 真实取数/写回 smoke。
+- **Phase 4：待做** — B5–B9；pytest + `npm run test:perf` + 写回历史验证。
+- **Phase 5：可选** — B12/B13；`web/tests/*.mjs` 数据驱动化（当前依赖 `work/analysis.json` 的 `订单`/`汇总` demo 数据）。
+
+## 5. 验收清单
+
+```bash
+# 死代码应归零（历史标注文档除外）
+git grep -n "from server\|import server\|server\.app"
+git grep -n "fetch_workbook\|analyze_lineage"
+git grep -n "backupWrite\|DOC_EXTENSIONS\|locals().get(\"mismatches\""
+
+# 基线
+python -m pytest -q
+cd web && npx tsc --noEmit && npm run build && npm run test:unit
+
+# 模块入口
+python -I -m feishu_lineage.fetch --help
+python -I -m feishu_lineage.analyze --help
+python -m pip wheel . --no-deps -w dist
+python -m zipfile -l dist/feishu_lineage-0.1.0-py3-none-any.whl | rg "web/assets"
 ```
+
+## 6. 不要做
+
+1. 不要把删除的兼容代码改成注释；历史由 git 保存。
+2. 不要在抓真实 lark-cli fixture 前删除 `deep_find` / 多形状解析。
+3. 不要删 `combine_grids`（API 能力缺口，不是补丁）。
+4. 不要按 grep 引用数删 MCP tool / FastAPI handler。
+5. 不要整批删 `web/tests/*.mjs`；先改成数据驱动或明确依赖 demo analysis。
+6. 不要在 B13 完成前删 `render_report.py`。
+
+## 7. 历史
+
+旧版清理方案（2026-12-11）已完成 Phase 1/2；其 Phase 3/4 条目已并入本文件 B1–B4、B13。`server/` 相关条目随旧原型删除而作废。

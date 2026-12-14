@@ -1,5 +1,7 @@
 # 代码审查 Agent 任务书
 
+> 历史记录（2026-12-11）。文中提到的 `server/`、`fetch_workbook.py`、`analyze_lineage.py` 等路径已在后续清理中删除，保留作审查记录。
+
 > 直接复制下面“任务提示词”给代码审查 Agent。背景资料见 [ai-failure-patterns.md](ai-failure-patterns.md)。
 
 ## 一、任务提示词（可直接使用）

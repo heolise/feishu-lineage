@@ -100,8 +100,7 @@ export default function WritePanel({
   }
 
   async function apply() {
-    const expected = `${target.sheet}!${target.column}`
-    if (!plan || !confirmed || confirmation.trim() !== expected) return
+    if (!plan || !confirmed || confirmation.trim() !== expectedConfirmation) return
     setBusy(true)
     setError('')
     try {
@@ -308,7 +307,7 @@ export default function WritePanel({
                   }`}
             </div>
           ) : null}
-          {result?.ok ? (
+          {result?.ok && plan ? (
             <div className="write-after">
               <div className="write-after-actions">
                 <button

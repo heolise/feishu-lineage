@@ -2,12 +2,12 @@
 # -*- coding: utf-8 -*-
 """Analyze fetched Feishu spreadsheet cells and build column-level lineage.
 
-Input:  fetched.json produced by fetch_workbook.py
-Output: analysis.json consumed by render_report.py
+Input:  fetched.json produced by feishu_lineage.fetch
+Output: analysis.json consumed by the CLI / Web UI / MCP server
 
 Usage:
-  python -I analyze_lineage.py --input work/fetched.json --out work/analysis.json
-  python -I analyze_lineage.py --input work/fetched.json --header-row 2
+  python -m feishu_lineage.analyze --input work/fetched.json --out work/analysis.json
+  python -m feishu_lineage.analyze --input work/fetched.json --header-row 2
 """
 from __future__ import annotations
 

@@ -258,17 +258,6 @@ export interface WriteUndoResult {
   error?: string
 }
 
-export interface WriteBackup {
-  ok: boolean
-  plan_id: string
-  target?: { sheet: string; column: string; header: string }
-  header_row?: number
-  needs_header?: boolean
-  old_header?: string
-  cells: WriteSample[]
-  applied_at?: string
-}
-
 export interface WriteAuditEntry {
   event: string
   at: string

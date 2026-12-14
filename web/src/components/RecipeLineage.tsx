@@ -2,12 +2,6 @@ import { Fragment } from 'react'
 import type { Analysis, Column, Sheet } from '../types'
 import { ROLE_COLOR, ROLE_LABEL, sheetColor } from '../theme'
 
-type LookupEntry = {
-  sheet: string
-  column: Column
-  color: string
-}
-
 function RecipeRow({
   sheetTitle,
   col,
@@ -19,7 +13,7 @@ function RecipeRow({
   sheetTitle: string
   col: Column
   color: string
-  lookup: Map<string, LookupEntry>
+  lookup: Map<string, Column>
   selected: Set<string>
   activeTargetKeys: Set<string>
 }) {
@@ -49,12 +43,12 @@ function RecipeRow({
                   className="recipe-dot"
                   style={{
                     background: ref
-                      ? ROLE_COLOR[ref.column.role]
+                      ? ROLE_COLOR[ref.role]
                       : '#94a3b8',
                   }}
                 />
                 {cross ? `${dep.sheet}!` : ''}
-                {dep.column} {ref?.column.name || ''}
+                {dep.column} {ref?.name || ''}
               </span>
             )
           })
@@ -111,7 +105,7 @@ function Lane({
 }: {
   sheet: Sheet
   color: string
-  lookup: Map<string, LookupEntry>
+  lookup: Map<string, Column>
   selected: Set<string>
   activeTargetKeys: Set<string>
 }) {
@@ -191,16 +185,11 @@ export default function RecipeLineage({
       (a.cross_sheet_edges || []).length -
       (b.cross_sheet_edges || []).length,
   )
-  const colorIndexOf = new Map(orderedSheets.map((s, i) => [s.title, i]))
 
-  const lookup = new Map<string, LookupEntry>()
+  const lookup = new Map<string, Column>()
   for (const sheet of orderedSheets) {
     for (const col of sheet.columns) {
-      lookup.set(`${sheet.title}!${col.letter}`, {
-        sheet: sheet.title,
-        column: col,
-        color: sheetColor(colorIndexOf.get(sheet.title) ?? 0),
-      })
+      lookup.set(`${sheet.title}!${col.letter}`, col)
     }
   }
 

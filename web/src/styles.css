@@ -212,10 +212,6 @@ h1 span {
   flex: 1.7 1 260px;
 }
 
-.data-source-sheets {
-  flex: 0.8 1 150px;
-}
-
 .data-source-btn {
   flex: none;
   padding: 10px 18px;
@@ -1106,13 +1102,6 @@ textarea {
   font-size: 12px;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .btn {
   padding: 10px 16px;
   border: none;
@@ -1168,12 +1157,6 @@ textarea {
   margin: 0;
 }
 
-.chat-thread .result {
-  padding: 0;
-  margin-top: 0;
-  border-top: none;
-}
-
 .agent-output {
   display: flex;
   flex-direction: column;
@@ -1227,15 +1210,6 @@ textarea {
 .manual-error {
   color: var(--danger);
   font-size: 11.5px;
-}
-
-.result {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px 21px 0;
-  margin-top: 4px;
-  border-top: 1px solid var(--line);
 }
 
 .rule-summary {
@@ -1718,11 +1692,6 @@ textarea {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.composer-copy {
-  padding: 7px 10px;
-  font-size: 11px;
 }
 
 .send-btn {

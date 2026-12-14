@@ -16,7 +16,6 @@ import {
 import type {
   Analysis,
   FieldRef,
-  FormulaRequest,
   FormulaResponse,
   Role,
 } from '../types'
@@ -423,9 +422,7 @@ const FormulaWorkbench = forwardRef<
   const builderOption = options.find(
     (item) => item.sheet === targetSheet && item.column === targetColumn,
   )
-  const builderLocked =
-    !!builderOption &&
-    ['source', 'mixed', 'formula'].includes(builderOption.role)
+  const builderLocked = !!builderOption
   const canAddTarget =
     !!targetSheet &&
     /^[A-Za-z]{1,3}$/.test(targetColumn) &&
@@ -1046,9 +1043,7 @@ const FormulaWorkbench = forwardRef<
         <div className="target-list">
           {targets.map((target) => {
             const writable =
-              !target.role ||
-              target.role === 'empty' ||
-              target.role === 'new'
+              !target.role || target.role === 'empty'
             return (
               <span
                 className={`target-chip${writable ? ' writable' : ' locked'}`}

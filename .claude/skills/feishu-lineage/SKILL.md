@@ -32,12 +32,12 @@ lark-cli auth login --device-code <device_code>
 
 ## 工作流
 
-在项目根目录执行（路径按实际调整）：
+在项目根目录执行（路径按实际调整）。以下命令依赖已安装本插件包（`pip install -e .` 或 `pip install feishu-lineage`）。
 
 ### 1. 取数
 
 ```bash
-python -I .claude/skills/feishu-lineage/scripts/fetch_workbook.py \
+python -I -m feishu_lineage.fetch \
   --url "https://xxx.feishu.cn/sheets/TOKEN" \
   --out work/fetched.json
 ```

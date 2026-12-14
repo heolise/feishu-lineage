@@ -116,9 +116,8 @@ dist/                           # wheel 构建产物（gitignore）
 - 写接口只接受本地工作台 Origin，并绑定完整计划 token；MCP 不暴露写入工具。
 - 本地 API 没有登录鉴权，不要暴露公网。
 - 列级血缘，静态配方视图；`INDIRECT/OFFSET` 无法静态追踪；`IMPORTRANGE` 不递归。
-- 本地工具，无登录/多租户；不要暴露公网。
+- 本地工具，无登录/多租户；API 没有鉴权，不要暴露公网。
 
-## 旧版本
+## 开发脚本
 
-`server/` 是早期“直接调用本机 Claude CLI”的本地原型，已不再是插件入口。
 `start_web.py` 保留为开发启动脚本（Vite/插件 UI）；正式入口统一用 `feishu-lineage ui` / `feishu-lineage mcp`。

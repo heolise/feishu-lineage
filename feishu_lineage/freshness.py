@@ -193,6 +193,19 @@ def check(analysis: dict, now: _dt.datetime | None = None) -> dict:
             current = _normalized(
                 fetch.cell_text(row[index]) if 0 <= index < len(row) else ""
             )
+            synthetic_empty = (
+                col.get("role") == "empty" and stored == f"列{letter}"
+            )
+            if synthetic_empty:
+                if current:
+                    issues.append(
+                        {
+                            "sheet": title,
+                            "kind": "header_added",
+                            "detail": f"{letter} 列新增标题「{current}」",
+                        }
+                    )
+                continue
             if stored and not current:
                 issues.append(
                     {

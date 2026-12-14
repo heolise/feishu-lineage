@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import json
 import os
@@ -129,6 +130,70 @@ class FreshnessTests(unittest.TestCase):
         )
         self.assertIn("总金额", changed["detail"])
         self.assertIn("总额", changed["detail"])
+
+    def test_empty_fallback_column_not_reported_as_removed(self):
+        analysis = copy.deepcopy(ANALYSIS)
+        sheet = analysis["sheets"][0]
+        sheet["columns"].append(
+            {"letter": "F", "name": "列F", "role": "empty"}
+        )
+        result = self._check_with_analysis(
+            analysis,
+            [
+                {"sheet_id": "3fDwty", "title": "汇总"},
+                {"sheet_id": "e24b5d", "title": "订单"},
+            ],
+            {
+                "3fDwty": ["客户", "订单数", "总金额", "平均金额", "动态引用", ""],
+                "e24b5d": [
+                    "订单号",
+                    "客户",
+                    "金额",
+                    "税率",
+                    "税额",
+                    "含税金额",
+                    "备注",
+                ],
+            },
+        )
+        self.assertEqual(result["issues"], [])
+
+    def test_header_added_to_empty_column_reported(self):
+        analysis = copy.deepcopy(ANALYSIS)
+        sheet = analysis["sheets"][0]
+        sheet["columns"].append(
+            {"letter": "F", "name": "列F", "role": "empty"}
+        )
+        result = self._check_with_analysis(
+            analysis,
+            [
+                {"sheet_id": "3fDwty", "title": "汇总"},
+                {"sheet_id": "e24b5d", "title": "订单"},
+            ],
+            {
+                "3fDwty": ["客户", "订单数", "总金额", "平均金额", "动态引用", "新列"],
+                "e24b5d": [
+                    "订单号",
+                    "客户",
+                    "金额",
+                    "税率",
+                    "税额",
+                    "含税金额",
+                    "备注",
+                ],
+            },
+        )
+        self.assertIn(
+            ("汇总", "header_added"),
+            {(issue["sheet"], issue["kind"]) for issue in result["issues"]},
+        )
+
+    def _check_with_analysis(self, analysis, sheets, headers, now=NOW):
+        with patch(
+            "feishu_lineage.freshness.fetch.run_cli",
+            side_effect=fake_cli(sheets, headers),
+        ):
+            return freshness.check(analysis, now=now)
 
     def test_missing_sheet(self):
         result = self.check(

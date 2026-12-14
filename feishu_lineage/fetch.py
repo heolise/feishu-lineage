@@ -2,11 +2,11 @@
 # -*- coding: utf-8 -*-
 """Fetch a Feishu/Lark spreadsheet (metadata + values + formulas) via lark-cli.
 
-Output JSON is consumed by analyze_lineage.py.
+Output JSON is consumed by feishu_lineage.analyze.
 
 Usage:
-  python -I fetch_workbook.py --url "https://xxx.feishu.cn/sheets/TOKEN" --out work/fetched.json
-  python -I fetch_workbook.py --url "..." --sheets "Sheet1,Sheet2" --out work/fetched.json
+  python -m feishu_lineage.fetch --url "https://xxx.feishu.cn/sheets/TOKEN" --out work/fetched.json
+  python -m feishu_lineage.fetch --url "..." --sheets "Sheet1,Sheet2" --out work/fetched.json
 
 Requires a ready user identity:
   lark-cli auth status

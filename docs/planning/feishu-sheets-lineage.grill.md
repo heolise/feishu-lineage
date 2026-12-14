@@ -1,5 +1,7 @@
 # Grill Session: feishu-sheets-lineage
 
+> 历史决策记录（2026-12-10）。文中旧脚本名 `fetch_workbook.py` / `analyze_lineage.py` 已由 `feishu_lineage` 包取代。
+
 Started: 2026-12-10
 Last updated: 2026-12-10
 Status: complete
