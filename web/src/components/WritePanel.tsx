@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import {
   applyWrite,
-  backupWrite,
   checkWrite,
   loadWriteAudit,
   planWrite,
@@ -139,24 +138,6 @@ export default function WritePanel({
       setUndoMessage(err instanceof Error ? err.message : String(err))
     } finally {
       setUndoBusy(false)
-    }
-  }
-
-  async function downloadBackup() {
-    if (!plan) return
-    try {
-      const value = await backupWrite(plan.plan_id, plan.token)
-      const blob = new Blob([JSON.stringify(value, null, 2)], {
-        type: 'application/json',
-      })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `write-backup-${plan.plan_id}.json`
-      anchor.click()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      setUndoMessage(err instanceof Error ? err.message : String(err))
     }
   }
 
@@ -338,13 +319,24 @@ export default function WritePanel({
                 >
                   {undone ? '已撤销' : undoBusy ? '撤销中…' : '撤销本次写入'}
                 </button>
-                <button
-                  type="button"
+                <a
                   className="btn ghost btn-sm"
-                  onClick={downloadBackup}
+                  href={`/api/write/backup/${plan.plan_id}?token=${encodeURIComponent(
+                    plan.token,
+                  )}&format=csv`}
+                  download
                 >
-                  下载备份
-                </button>
+                  CSV 备份
+                </a>
+                <a
+                  className="btn ghost btn-sm"
+                  href={`/api/write/backup/${plan.plan_id}?token=${encodeURIComponent(
+                    plan.token,
+                  )}&format=xlsx`}
+                  download
+                >
+                  Excel 备份
+                </a>
                 <button
                   type="button"
                   className="btn ghost btn-sm"

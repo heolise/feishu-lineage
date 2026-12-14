@@ -240,6 +240,18 @@ class WriteSafetyTests(unittest.TestCase):
             )
             backup = write.get_backup(plan["plan_id"], plan["token"])
             self.assertTrue(backup["ok"])
+            history = write.list_history()
+            self.assertTrue(
+                any(item["plan_id"] == plan["plan_id"] for item in history)
+            )
+            csv_bytes, _, _ = write.backup_bytes(
+                plan["plan_id"], plan["token"], "csv"
+            )
+            self.assertIn("新列".encode("utf-8"), csv_bytes)
+            xlsx_bytes, _, _ = write.backup_bytes(
+                plan["plan_id"], plan["token"], "xlsx"
+            )
+            self.assertTrue(xlsx_bytes.startswith(b"PK"))
             undone = write.undo_plan(
                 plan["plan_id"], plan["token"], True
             )

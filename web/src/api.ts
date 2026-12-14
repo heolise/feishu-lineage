@@ -9,6 +9,7 @@ import type {
   WriteAuditEntry,
   WriteBackup,
   WriteCheck,
+  WriteHistoryItem,
   WritePlan,
   WriteUndoResult,
 } from './types'
@@ -246,10 +247,26 @@ export async function backupWrite(
 }
 
 export async function loadWriteAudit(limit = 20): Promise<WriteAuditEntry[]> {
-  const res = await fetch(`/api/write/audit?limit=${limit}`)
+  const res = await fetch(`/api/write/audit?limit=${limit}`, {
+    cache: 'no-store',
+  })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
     throw new Error(detailText(body.detail) || `读取审计失败：${res.status}`)
   }
   return (body.entries || []) as WriteAuditEntry[]
+}
+
+
+export async function loadWriteHistory(
+  limit = 50,
+): Promise<WriteHistoryItem[]> {
+  const res = await fetch(`/api/write/history?limit=${limit}`, {
+    cache: 'no-store',
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(detailText(body.detail) || `读取写入历史失败：${res.status}`)
+  }
+  return (body.entries || []) as WriteHistoryItem[]
 }

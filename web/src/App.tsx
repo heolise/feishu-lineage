@@ -8,12 +8,14 @@ import FormulaWorkbench, {
   type FormulaWorkbenchHandle,
 } from './components/FormulaWorkbench'
 import AnalyzeBar from './components/AnalyzeBar'
+import WriteHistory from './components/WriteHistory'
 
 export default function App() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [error, setError] = useState('')
   const [selectedFields, setSelectedFields] = useState<FieldRef[]>([])
   const [targetKeys, setTargetKeys] = useState<string[]>([])
+  const [historyOpen, setHistoryOpen] = useState(false)
   const workbenchRef = useRef<FormulaWorkbenchHandle>(null)
 
   useEffect(() => {
@@ -136,6 +138,13 @@ export default function App() {
         </div>
 
         <div className="masthead-side">
+          <button
+            type="button"
+            className="btn ghost btn-sm"
+            onClick={() => setHistoryOpen(true)}
+          >
+            写入历史
+          </button>
           <span className="stage-pill">阶段 3 · 本地运行</span>
         </div>
       </header>
@@ -254,6 +263,10 @@ export default function App() {
         </main>
       </div>
 
+      <WriteHistory
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+      />
     </div>
   )
 }

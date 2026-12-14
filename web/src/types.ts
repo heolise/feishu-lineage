@@ -263,3 +263,18 @@ export interface WriteAuditEntry {
   rolled_back?: boolean
   header_created?: boolean
 }
+
+export interface WriteHistoryItem {
+  plan_id: string
+  token: string
+  target?: { sheet: string; column: string; header: string }
+  start_row?: number
+  end_row?: number
+  count?: number
+  applied_at?: string
+  undone_at?: string
+  expires_at?: number
+  expired?: boolean
+  needs_header?: boolean
+  role?: string
+}

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
-from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -310,6 +310,28 @@ def write_backup(req: WriteBackupRequest):
 @app.get("/api/write/audit")
 def write_audit(limit: int = 20):
     return {"entries": write.read_audit(limit)}
+
+
+@app.get("/api/write/history")
+def write_history(limit: int = 50):
+    return {"entries": write.list_history(limit)}
+
+
+@app.get("/api/write/backup/{plan_id}")
+def write_backup_file(plan_id: str, token: str, format: str = "csv"):
+    try:
+        content, media_type, filename = write.backup_bytes(
+            plan_id, token, format
+        )
+    except write.WriteError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        },
+    )
 
 
 if DIST.exists():

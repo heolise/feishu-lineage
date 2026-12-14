@@ -96,6 +96,29 @@ type BatchItem = {
   result?: FormulaResponse
 }
 
+type WorkbenchDraft = {
+  intent: string
+  fields: FieldRef[]
+  targets: FormulaTarget[]
+  row: number
+  targetSheet: string
+  targetColumn: string
+  attachments: RuleAttachment[]
+  batch: BatchItem[]
+  editorHtml: string
+}
+
+const DRAFT_PREFIX = 'feishu-lineage:draft:'
+
+function readDraft(key: string): WorkbenchDraft | null {
+  try {
+    const raw = window.localStorage.getItem(`${DRAFT_PREFIX}${key}`)
+    return raw ? (JSON.parse(raw) as WorkbenchDraft) : null
+  } catch {
+    return null
+  }
+}
+
 export interface FormulaWorkbenchHandle {
   insertFieldToken: (field: FieldRef) => void
 }
@@ -159,6 +182,8 @@ const FormulaWorkbench = forwardRef<
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkValue, setLinkValue] = useState('')
   const [linkError, setLinkError] = useState('')
+  const analysisKey = `${analysis.spreadsheet.token || analysis.spreadsheet.title || 'workbook'}:${analysis.generated_at || ''}`
+  const restoringRef = useRef(false)
 
   const editorRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -175,22 +200,104 @@ const FormulaWorkbench = forwardRef<
   const lastFieldsKey = useRef('')
 
   useEffect(() => {
-    const defaultSheet = sheets[0]
-    if (!defaultSheet) {
-      setTargets([])
-      return
+    restoringRef.current = true
+    if (editorRef.current) editorRef.current.innerHTML = ''
+    onFieldsChangeRef.current([])
+    setBatch([])
+    setIntent('')
+    setFields([])
+    setAttachments([])
+    setManualOpen(false)
+    setManualError('')
+    setManualFormula('')
+    setManualRule('')
+    setManualId('')
+    setSubmitting(false)
+    setCopied('')
+    setAttachmentError('')
+
+    const saved = readDraft(analysisKey)
+    let restoredTargets = (saved?.targets || []).filter((target) =>
+      sheets.some((sheet) => sheet.title === target.sheet),
+    )
+    if (!restoredTargets.length && sheets[0]) {
+      restoredTargets = [
+        {
+          sheet: sheets[0].title,
+          column: nextColumn(sheets[0]),
+        },
+      ]
     }
-    const column = nextColumn(defaultSheet)
-    setTargetSheet(defaultSheet.title)
-    setTargetColumn(column)
-    setRow((defaultSheet.header_row || 1) + 1)
-    setTargets([
-      {
-        sheet: defaultSheet.title,
-        column,
-      },
-    ])
-  }, [options, sheets])
+    const first = restoredTargets[0]
+    if (first) {
+      setTargetSheet(first.sheet)
+      setTargetColumn(first.column)
+      const sheet = sheets.find((item) => item.title === first.sheet)
+      setRow(
+        saved?.row && saved.row > (sheet?.header_row || 1)
+          ? saved.row
+          : (sheet?.header_row || 1) + 1,
+      )
+    }
+    setTargets(restoredTargets)
+    setIntent(saved?.intent || '')
+    setFields(saved?.fields || [])
+    onFieldsChangeRef.current(saved?.fields || [])
+    setAttachments(
+      (saved?.attachments || []).map((item) => ({
+        ...item,
+        url: undefined,
+        uploading: false,
+      })),
+    )
+    setBatch(saved?.batch || [])
+
+    const html = saved?.editorHtml || ''
+    window.setTimeout(() => {
+      if (editorRef.current) editorRef.current.innerHTML = html
+      restoringRef.current = false
+    }, 0)
+  }, [analysisKey])
+
+  useEffect(() => {
+    if (restoringRef.current) return
+    const timer = window.setTimeout(() => {
+      if (restoringRef.current) return
+      const draft: WorkbenchDraft = {
+        intent,
+        fields,
+        targets,
+        row,
+        targetSheet,
+        targetColumn,
+        attachments: attachments.map((item) => ({
+          ...item,
+          url: undefined,
+        })),
+        batch,
+        editorHtml: editorRef.current?.innerHTML || '',
+      }
+      try {
+        window.localStorage.setItem(
+          `${DRAFT_PREFIX}${analysisKey}`,
+          JSON.stringify(draft),
+        )
+      } catch {
+        // Ignore storage quota/private-mode failures.
+      }
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [
+    analysisKey,
+    intent,
+    fields,
+    targets,
+    row,
+    targetSheet,
+    targetColumn,
+    attachments,
+    batch,
+  ])
 
   useEffect(() => {
     onTargetsChangeRef.current?.(

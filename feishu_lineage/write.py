@@ -659,6 +659,131 @@ def undo_plan(plan_id: str, token: str, confirmed: bool = True) -> dict:
     }
 
 
+def list_history(limit: int = 50) -> list[dict]:
+    root = paths.home() / "write_plans"
+    if not root.exists():
+        return []
+    items = []
+    now = int(time.time())
+    for path in root.glob("*.json"):
+        try:
+            plan = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not plan.get("applied_at"):
+            continue
+        items.append(
+            {
+                "plan_id": plan.get("id"),
+                "token": _plan_token(plan),
+                "target": plan.get("target"),
+                "start_row": plan.get("start_row"),
+                "end_row": plan.get("end_row"),
+                "count": len(plan.get("cells") or []),
+                "applied_at": plan.get("applied_at"),
+                "undone_at": plan.get("undone_at"),
+                "expires_at": plan.get("expires_at"),
+                "expired": int(plan.get("expires_at") or 0) < now,
+                "needs_header": bool(plan.get("needs_header")),
+                "role": plan.get("role"),
+            }
+        )
+    items.sort(key=lambda item: item.get("applied_at") or "", reverse=True)
+    return items[: max(1, min(limit, 200))]
+
+
+def backup_bytes(plan_id: str, token: str, fmt: str) -> tuple[bytes, str, str]:
+    plan = _verified_plan(plan_id, token)
+    fmt = (fmt or "csv").lower()
+    target = plan.get("target") or {}
+    sheet = target.get("sheet") or ""
+    column = target.get("column") or ""
+    header = target.get("header") or ""
+    cells = plan.get("cells") or []
+    filename = f"write-backup-{plan_id}.{fmt}"
+
+    if fmt == "xlsx":
+        from io import BytesIO
+
+        import openpyxl
+
+        workbook = openpyxl.Workbook()
+        meta = workbook.active
+        meta.title = "备份信息"
+        meta.append(["目标", f"{sheet}!{column}"])
+        meta.append(["表头", header])
+        meta.append(["范围", f"{plan.get('start_row')}:{plan.get('end_row')}"])
+        meta.append(["写入时间", plan.get("applied_at") or ""])
+        meta.append(["撤销时间", plan.get("undone_at") or ""])
+        sheet_out = workbook.create_sheet("单元格")
+        sheet_out.append(["行", "旧公式", "旧值", "新公式"])
+        for cell in cells:
+            row_number = sheet_out.max_row + 1
+            sheet_out.cell(row=row_number, column=1, value=cell.get("row"))
+            for column_index, key in ((2, "old_formula"), (4, "new_formula")):
+                value = cell.get(key) or ""
+                target = sheet_out.cell(
+                    row=row_number, column=column_index, value=value
+                )
+                if value.startswith("="):
+                    # Force formula text to stay text instead of being evaluated.
+                    target.data_type = "s"
+                    target.quotePrefix = True
+            sheet_out.cell(
+                row=row_number,
+                column=3,
+                value=cell.get("old_value") or "",
+            )
+        sheet_out.column_dimensions["A"].width = 8
+        sheet_out.column_dimensions["B"].width = 40
+        sheet_out.column_dimensions["C"].width = 24
+        sheet_out.column_dimensions["D"].width = 40
+        buffer = BytesIO()
+        workbook.save(buffer)
+        return (
+            buffer.getvalue(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            filename,
+        )
+
+    from io import StringIO
+    import csv
+
+    out = StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["目标", f"{sheet}!{column}"])
+    writer.writerow(["表头", header])
+    writer.writerow(["范围", f"{plan.get('start_row')}:{plan.get('end_row')}"])
+    writer.writerow(["写入时间", plan.get("applied_at") or ""])
+    writer.writerow(["撤销时间", plan.get("undone_at") or ""])
+    writer.writerow(
+        [
+            "说明",
+            "公式列以文本导出，前缀单引号用于避免 Excel 把 = 开头内容当公式计算",
+        ]
+    )
+    writer.writerow([])
+    writer.writerow(["行", "旧公式", "旧值", "新公式"])
+
+    def csv_formula(value: str) -> str:
+        return f"'{value}" if value.startswith("=") else value
+
+    for cell in cells:
+        writer.writerow(
+            [
+                cell.get("row"),
+                csv_formula(cell.get("old_formula") or ""),
+                cell.get("old_value") or "",
+                csv_formula(cell.get("new_formula") or ""),
+            ]
+        )
+    return (
+        out.getvalue().encode("utf-8-sig"),
+        "text/csv; charset=utf-8",
+        filename,
+    )
+
+
 def read_audit(limit: int = 20) -> list[dict]:
     path = paths.home() / "write_audit.jsonl"
     if not path.exists():
