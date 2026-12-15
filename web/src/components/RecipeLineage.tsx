@@ -45,7 +45,7 @@ function RecipeRow({
                   style={{
                     background: ref
                       ? ROLE_COLOR[ref.role]
-                      : '#94a3b8',
+                      : ROLE_COLOR.empty,
                   }}
                 />
                 {cross ? `${dep.sheet}!` : ''}
@@ -71,7 +71,7 @@ function RecipeRow({
         className={`recipe-target${
           selected.has(targetKey) ? ' selected' : ''
         }${isTarget ? ' target-active' : ''}`}
-        style={{ borderColor: isTarget ? 'var(--accent)' : `${color}55` }}
+        style={{ borderColor: isTarget ? 'var(--color-accent)' : `${color}55` }}
       >
         <span className="recipe-target-name" style={{ color }}>
           {col.letter} {col.name}

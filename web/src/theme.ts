@@ -11,7 +11,7 @@ export const ROLE_COLOR: Record<Role, string> = {
   source: '#15803d',
   formula: '#1d4ed8',
   mixed: '#b45309',
-  empty: '#a8a29e',
+  empty: '#94a3b8',
 }
 
 const SHEET_COLORS = [
