@@ -9,6 +9,8 @@ A standalone Python package for Feishu/Lark spreadsheet lineage analysis and saf
 
 It reads Feishu online spreadsheets (all sheets by default), builds column-level lineage (source / formula / mixed columns and cross-sheet references), and displays an "input fields → target column" recipe pipeline. Formula requests from the UI are handled by the connected agent. Supports multiple target columns, image/document attachments, write previews, and confirmed write-back to Feishu.
 
+![Feishu lineage workbench: compose formulas with field tokens, column-level lineage, 0 built-in LLM calls, and previewed write-back to Feishu](docs/assets/product-demo.png)
+
 ## Installation
 
 Requires Python 3.10+ and a `lark-cli` logged in with a user identity.
